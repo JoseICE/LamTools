@@ -1,0 +1,49 @@
+[package]
+name = "lam-tools"
+version = "0.1.0"
+edition = "2024"
+build = "build.rs"
+description = "LamTools - Herramienta compacta de captura y edición en bandeja del sistema para Windows 11"
+
+[[bin]]
+name = "lamtools"
+path = "src/main.rs"
+
+[dependencies]
+# Solo backend winit + renderer-software para mínimo consumo de RAM y binario compacto
+slint = { version = "1.19.1", default-features = false, features = ["backend-winit", "renderer-software", "compat-1-2"] }
+tray-icon = "0.28.0"
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "ico"] }
+
+[build-dependencies]
+slint-build = "1.19.1"
+
+[target.'cfg(target_os = "windows")'.build-dependencies]
+winresource = "0.1"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62.2", features = [
+    "Media_Ocr",
+    "Graphics_Imaging",
+    "Storage_Streams",
+    "Foundation",
+] }
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_UI_Controls_Dialogs",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input_KeyboardAndMouse",
+] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

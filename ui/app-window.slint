@@ -1,0 +1,2159 @@
+import { TextEdit } from "std-widgets.slint";
+
+component MetroTile inherits Rectangle {
+    in property <string> title;
+    in property <string> info-text;
+    in property <color> light-color: #0078D7;
+    in property <color> dark-color: #1B3654;
+    in property <bool> is-light: true;
+    in property <string> icon-commands;
+    in property <length> icon-size: 34px;
+    in property <length> tile-w: 104px;
+    in property <length> tile-h: 104px;
+    in property <length> grid-x: 0px;
+    in property <length> grid-y: 0px;
+    callback clicked();
+    callback info-hovered(bool, string, length, length);
+
+    width: root.tile-w;
+    height: root.tile-h;
+    background: transparent;
+
+    property <length> press-inset: touch.pressed ? 3px : 0px;
+
+    tile-body := Rectangle {
+        x: root.press-inset;
+        y: root.press-inset;
+        width: parent.width - root.press-inset * 2;
+        height: parent.height - root.press-inset * 2;
+        border-radius: 0px;
+        background: root.is-light ? root.light-color : root.dark-color;
+        border-width: touch.has-hover ? 2px : (root.is-light ? 0px : 1px);
+        border-color: touch.has-hover ? #FFFFFF : #FFFFFF22;
+
+        animate x { duration: 80ms; easing: ease-out; }
+        animate y { duration: 80ms; easing: ease-out; }
+        animate width { duration: 80ms; easing: ease-out; }
+        animate height { duration: 80ms; easing: ease-out; }
+
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.clicked(); }
+        }
+
+        // Área superior fija para centrar TODOS los iconos a la misma altura visual
+        Rectangle {
+            x: 0px;
+            y: 4px;
+            width: parent.width;
+            height: parent.height - 42px;
+            background: transparent;
+
+            Path {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: root.icon-size;
+                height: root.icon-size;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: root.icon-commands;
+                fill: transparent;
+                stroke: #FFFFFF;
+                stroke-width: 1.8px;
+            }
+        }
+
+        // Título abajo a la izquierda (hasta 2 líneas sin recortes)
+        Text {
+            x: 7px;
+            y: parent.height - 34px;
+            width: parent.width - 30px;
+            height: 28px;
+            text: root.title;
+            color: #FFFFFF;
+            font-family: "Segoe UI";
+            font-size: 10px;
+            font-weight: 600;
+            wrap: word-wrap;
+            vertical-alignment: bottom;
+        }
+
+        // Icono circular (i) junto al título en la parte inferior derecha
+        info-btn := Rectangle {
+            x: parent.width - 21px;
+            y: parent.height - 22px;
+            width: 16px;
+            height: 16px;
+            border-radius: 8px;
+            background: info-touch.has-hover ? #FFFFFFEE : #00000040;
+            border-width: 1px;
+            border-color: #FFFFFFAA;
+
+            info-touch := TouchArea {
+                mouse-cursor: help;
+                moved => {
+                    if (self.has-hover) {
+                        root.info-hovered(
+                            true,
+                            root.info-text,
+                            root.grid-x + info-btn.x + self.mouse-x,
+                            root.grid-y + info-btn.y + self.mouse-y
+                        );
+                    }
+                }
+                changed has-hover => {
+                    root.info-hovered(
+                        self.has-hover,
+                        root.info-text,
+                        root.grid-x + info-btn.x + 8px,
+                        root.grid-y + info-btn.y
+                    );
+                }
+            }
+
+            Text {
+                text: "i";
+                color: info-touch.has-hover ? #111111 : #FFFFFF;
+                font-family: "Segoe UI";
+                font-size: 10px;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+component MetroFolderTile inherits Rectangle {
+    in property <string> title: "Tipos de Captura";
+    in property <string> info-text: "Despliega Pantalla Completa, Ventana, Libre, Circular y Captura XL.";
+    in property <bool> open: false;
+    in property <bool> is-light: true;
+    in property <length> tile-w: 214px;
+    in property <length> tile-h: 104px;
+    in property <length> grid-x: 0px;
+    in property <length> grid-y: 0px;
+    callback clicked();
+    callback info-hovered(bool, string, length, length);
+
+    width: root.tile-w;
+    height: root.tile-h;
+    background: transparent;
+
+    property <length> press-inset: touch.pressed ? 3px : 0px;
+
+    Rectangle {
+        x: root.press-inset;
+        y: root.press-inset;
+        width: parent.width - root.press-inset * 2;
+        height: parent.height - root.press-inset * 2;
+        border-radius: 0px;
+        background: root.is-light ? #8E44AD : #3E2154;
+        border-width: (touch.has-hover || root.open) ? 2px : (root.is-light ? 0px : 1px);
+        border-color: (touch.has-hover || root.open) ? #FFFFFF : #FFFFFF22;
+
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.clicked(); }
+        }
+
+        // Vista previa en miniatura estilo carpeta Windows 8/10 (5 sub-iconos)
+        Rectangle {
+            x: 0px;
+            y: 8px;
+            width: parent.width;
+            height: parent.height - 36px;
+            background: transparent;
+
+            HorizontalLayout {
+                x: (parent.width - 144px) / 2;
+                y: (parent.height - 26px) / 2;
+                width: 144px;
+                height: 26px;
+                spacing: 4px;
+
+                Rectangle { width: 25px; height: 25px; background: root.is-light ? #1E7145 : #193E2B; border-width: 1px; border-color: #FFFFFF55; Path { x: 5px; y: 5px; width: 15px; height: 15px; viewbox-width: 24; viewbox-height: 24; commands: "M2 4h20v14H2z M8 20h8"; fill: transparent; stroke: #FFFFFF; stroke-width: 2px; } }
+                Rectangle { width: 25px; height: 25px; background: root.is-light ? #2D89EF : #1D436E; border-width: 1px; border-color: #FFFFFF55; Path { x: 5px; y: 5px; width: 15px; height: 15px; viewbox-width: 24; viewbox-height: 24; commands: "M3 4h18v16H3z M3 8h18"; fill: transparent; stroke: #FFFFFF; stroke-width: 2px; } }
+                Rectangle { width: 25px; height: 25px; background: root.is-light ? #00A300 : #174524; border-width: 1px; border-color: #FFFFFF55; Path { x: 5px; y: 5px; width: 15px; height: 15px; viewbox-width: 24; viewbox-height: 24; commands: "M4 17 C6 8, 12 4, 18 9 C21 12, 19 19, 13 19 Z"; fill: transparent; stroke: #FFFFFF; stroke-width: 2px; } }
+                Rectangle { width: 25px; height: 25px; background: root.is-light ? #603CBA : #34235C; border-width: 1px; border-color: #FFFFFF55; Path { x: 5px; y: 5px; width: 15px; height: 15px; viewbox-width: 24; viewbox-height: 24; commands: "M12 4 A8 8 0 1 0 12 20 A8 8 0 1 0 12 4 Z"; fill: transparent; stroke: #FFFFFF; stroke-width: 2px; } }
+                Rectangle { width: 25px; height: 25px; background: root.is-light ? #00ABA9 : #14494A; border-width: 1px; border-color: #FFFFFF55; Path { x: 5px; y: 5px; width: 15px; height: 15px; viewbox-width: 24; viewbox-height: 24; commands: "M5 3h14v18H5z M12 7v10"; fill: transparent; stroke: #FFFFFF; stroke-width: 2px; } }
+            }
+        }
+
+        // Título abajo a la izquierda (hasta 2 líneas sin recortes)
+        Text {
+            x: 8px;
+            y: parent.height - 34px;
+            width: parent.width - 32px;
+            height: 28px;
+            text: root.open ? (root.title + " ▴") : (root.title + " ▾");
+            color: #FFFFFF;
+            font-family: "Segoe UI";
+            font-size: 10.5px;
+            font-weight: 600;
+            wrap: word-wrap;
+            vertical-alignment: bottom;
+        }
+
+        // Icono circular (i)
+        info-btn := Rectangle {
+            x: parent.width - 22px;
+            y: parent.height - 23px;
+            width: 16px;
+            height: 16px;
+            border-radius: 8px;
+            background: info-touch.has-hover ? #FFFFFFEE : #00000040;
+            border-width: 1px;
+            border-color: #FFFFFFAA;
+
+            info-touch := TouchArea {
+                mouse-cursor: help;
+                moved => {
+                    if (self.has-hover) {
+                        root.info-hovered(true, root.info-text, root.grid-x + info-btn.x + self.mouse-x, root.grid-y + info-btn.y + self.mouse-y);
+                    }
+                }
+                changed has-hover => {
+                    root.info-hovered(self.has-hover, root.info-text, root.grid-x + info-btn.x + 8px, root.grid-y + info-btn.y);
+                }
+            }
+
+            Text {
+                text: "i";
+                color: info-touch.has-hover ? #111111 : #FFFFFF;
+                font-family: "Segoe UI";
+                font-size: 10px;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "LamTools";
+    no-frame: true;
+    always-on-top: true;
+    width: 454px;
+    height: root.folder-open ? 356px : 264px;
+    background: transparent;
+    forward-focus: focus-scope;
+
+    in property <image> app-icon;
+    icon: root.app-icon;
+
+    in-out property <bool> is-light-theme: false;
+    in-out property <string> theme-mode: "system";
+    in-out property <bool> theme-dropdown-open: false;
+    in-out property <bool> folder-open: false;
+    in-out property <string> tooltip-text: "";
+    in-out property <bool> tooltip-visible: false;
+    in-out property <length> tooltip-cursor-x: 200px;
+    in-out property <length> tooltip-cursor-y: 120px;
+
+    callback tool-selected(string);
+    callback set-theme-mode(string);
+    callback hide-requested();
+    callback quit-requested();
+
+    property <color> accent: root.is-light-theme ? #9B59B6 : #7D3C98;
+    property <color> accent-hover: root.is-light-theme ? #A569BD : #5B2C6F;
+    property <color> bar-bg: root.is-light-theme ? #F6EFFAF2 : #1E1326F2;
+    property <color> bar-fg: root.is-light-theme ? #2C1838 : #F2E8FA;
+    property <color> bar-border: root.is-light-theme ? #9B59B688 : #7D3C98AA;
+
+    focus-scope := FocusScope {
+        width: 100%;
+        height: 100%;
+
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                if (root.theme-dropdown-open) {
+                    root.theme-dropdown-open = false;
+                } else if (root.folder-open) {
+                    root.folder-open = false;
+                } else {
+                    root.hide-requested();
+                }
+                return accept;
+            }
+            return reject;
+        }
+
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            background: root.is-light-theme ? #F5ECFAE0 : #160F1DE0;
+            border-width: 1px;
+            border-color: root.accent;
+
+            VerticalLayout {
+                padding: 10px;
+                spacing: 6px;
+
+                // Cuadrícula perfecta 4x2 (434 x 214 px) con espacios de 6px
+                HorizontalLayout {
+                    spacing: 6px;
+                    height: 214px;
+
+                    // Tile Grande (2x2 — lado izquierdo): Captura Rectangular
+                    MetroTile {
+                        tile-w: 214px;
+                        tile-h: 214px;
+                        icon-size: 54px;
+                        grid-x: 10px;
+                        grid-y: 10px;
+                        title: "Captura Rectangular";
+                        info-text: "Captura un área rectangular arrastrando el mouse.";
+                        light-color: #0078D7;
+                        dark-color: #163A5F;
+                        is-light: root.is-light-theme;
+                        icon-commands: "M3 6h18v12H3z M1 3h4 M19 3h4 M1 21h4 M19 21h4";
+                        clicked => { root.theme-dropdown-open = false; root.folder-open = false; root.tool-selected("capture-rect"); }
+                        info-hovered(on, txt, cx, cy) => { root.tooltip-visible = on; root.tooltip-text = txt; root.tooltip-cursor-x = cx; root.tooltip-cursor-y = cy; }
+                    }
+
+                    // Columna Derecha (2x2 en total)
+                    VerticalLayout {
+                        spacing: 6px;
+                        width: 214px;
+
+                        // Mitad Superior (2x1): Carpeta 'Tipos de Captura'
+                        MetroFolderTile {
+                            tile-w: 214px;
+                            tile-h: 104px;
+                            grid-x: 230px;
+                            grid-y: 10px;
+                            open: root.folder-open;
+                            is-light: root.is-light-theme;
+                            clicked => { root.theme-dropdown-open = false; root.folder-open = !root.folder-open; }
+                            info-hovered(on, txt, cx, cy) => { root.tooltip-visible = on; root.tooltip-text = txt; root.tooltip-cursor-x = cx; root.tooltip-cursor-y = cy; }
+                        }
+
+                        // Mitad Inferior (dos 1x1 lado a lado): Color y OCR
+                        HorizontalLayout {
+                            spacing: 6px;
+                            height: 104px;
+
+                            MetroTile {
+                                tile-w: 104px;
+                                tile-h: 104px;
+                                grid-x: 230px;
+                                grid-y: 120px;
+                                title: "Selector de Color";
+                                info-text: "Selector de Color: lupa 6x con HEX, RGB, RGBA, HSL, HSV y CMYK.";
+                                light-color: #B91D47;
+                                dark-color: #541B2D;
+                                is-light: root.is-light-theme;
+                                icon-commands: "M19 5l-2-2-4 4 2 2-8 8-3 1 1-3 8-8 2 2 4-4z";
+                                clicked => { root.theme-dropdown-open = false; root.folder-open = false; root.tool-selected("color-picker"); }
+                                info-hovered(on, txt, cx, cy) => { root.tooltip-visible = on; root.tooltip-text = txt; root.tooltip-cursor-x = cx; root.tooltip-cursor-y = cy; }
+                            }
+
+                            MetroTile {
+                                tile-w: 104px;
+                                tile-h: 104px;
+                                grid-x: 340px;
+                                grid-y: 120px;
+                                title: "OCR de Texto";
+                                info-text: "Reconocimiento de Texto (OCR) en cualquier zona de la pantalla.";
+                                light-color: #DA532C;
+                                dark-color: #5C2B1B;
+                                is-light: root.is-light-theme;
+                                icon-commands: "M4 6h16 M9 6v12 M15 10h5 M17.5 10v8 M4 12h6";
+                                clicked => { root.theme-dropdown-open = false; root.folder-open = false; root.tool-selected("ocr-text"); }
+                                info-hovered(on, txt, cx, cy) => { root.tooltip-visible = on; root.tooltip-text = txt; root.tooltip-cursor-x = cx; root.tooltip-cursor-y = cy; }
+                            }
+                        }
+                    }
+                }
+
+                // Panel desplegado de la Carpeta 'Tipos de Captura' (5 opciones en 434px exactos)
+                if root.folder-open : HorizontalLayout {
+                    spacing: 6px;
+                    height: 86px;
+
+                    MetroTile {
+                        tile-w: 82px;
+                        tile-h: 86px;
+                        icon-size: 26px;
+                        grid-x: 10px;
+                        grid-y: 230px;
+                        title: "Pantalla Completa";
+                        info-text: "Captura de Pantalla Completa y edición directa.";
+                        light-color: #1E7145;
+                        dark-color: #193E2B;
+                        is-light: root.is-light-theme;
+                        icon-commands: "M2 4h20v14H2z M8 20h8 M12 18v2";
+                        clicked => { root.theme-dropdown-open = false; root.folder-open = false; root.tool-selected("capture-full"); }
+                        info-hovered(on, txt, cx, cy) => { root.tooltip-visible = on; root.tooltip-text = txt; root.tooltip-cursor-x = cx; root.tooltip-cursor-y = cy; }
+                    }
+
+                    MetroTile {
+                        tile-w: 82px;
+                        tile-h: 86px;
+                        icon-size: 26px;
+                        grid-x: 98px;
+                        grid-y: 230px;
+                        title: "Captura de Ventana";
+                        info-text: "Captura de Ventana exacta bajo el cursor.";
+                        light-color: #2D89EF;
+                        dark-color: #1D436E;
+                        is-light: root.is-light-theme;
+                        icon-commands: "M3 4h18v16H3z M3 8h18 M6 6h1 M9 6h1";
+                        clicked => { root.theme-dropdown-open = false; root.folder-open = false; root.tool-selected("capture-window"); }
+                        info-hovered(on, txt, cx, cy) => { root.tooltip-visible = on; root.tooltip-text = txt; root.tooltip-cursor-x = cx; root.tooltip-cursor-y = cy; }
+                    }
+
+                    MetroTile {
+                        tile-w: 82px;
+                        tile-h: 86px;
+                        icon-size: 26px;
+                        grid-x: 186px;
+                        grid-y: 230px;
+                        title: "Captura Libre";
+                        info-text: "Captura Libre a mano alzada (polígono).";
+                        light-color: #00A300;
+                        dark-color: #174524;
+                        is-light: root.is-light-theme;
+                        icon-commands: "M4 17 C6 8, 12 4, 18 9 C21 12, 19 19, 13 19 C8 19, 6 15, 4 17 Z";
+                        clicked => { root.theme-dropdown-open = false; root.folder-open = false; root.tool-selected("capture-free"); }
+                        info-hovered(on, txt, cx, cy) => { root.tooltip-visible = on; root.tooltip-text = txt; root.tooltip-cursor-x = cx; root.tooltip-cursor-y = cy; }
+                    }
+
+                    MetroTile {
+                        tile-w: 82px;
+                        tile-h: 86px;
+                        icon-size: 26px;
+                        grid-x: 274px;
+                        grid-y: 230px;
+                        title: "Captura Circular";
+                        info-text: "Captura Circular o elíptica con fondo transparente.";
+                        light-color: #603CBA;
+                        dark-color: #34235C;
+                        is-light: root.is-light-theme;
+                        icon-commands: "M12 4 A8 8 0 1 0 12 20 A8 8 0 1 0 12 4 Z";
+                        clicked => { root.theme-dropdown-open = false; root.folder-open = false; root.tool-selected("capture-circle"); }
+                        info-hovered(on, txt, cx, cy) => { root.tooltip-visible = on; root.tooltip-text = txt; root.tooltip-cursor-x = cx; root.tooltip-cursor-y = cy; }
+                    }
+
+                    MetroTile {
+                        tile-w: 82px;
+                        tile-h: 86px;
+                        icon-size: 26px;
+                        grid-x: 362px;
+                        grid-y: 230px;
+                        title: "Captura XL";
+                        info-text: "Captura XL (Deslizamiento) unidireccional con rueda del mouse.";
+                        light-color: #00ABA9;
+                        dark-color: #14494A;
+                        is-light: root.is-light-theme;
+                        icon-commands: "M5 3h14v18H5z M12 7v10 M9 14l3 3 3-3 M9 10l3-3 3 3";
+                        clicked => { root.theme-dropdown-open = false; root.folder-open = false; root.tool-selected("capture-scroll"); }
+                        info-hovered(on, txt, cx, cy) => { root.tooltip-visible = on; root.tooltip-text = txt; root.tooltip-cursor-x = cx; root.tooltip-cursor-y = cy; }
+                    }
+                }
+
+                // Barra inferior discreta: Tema + powered by JoseIce · v. omega 01
+                HorizontalLayout {
+                    height: 22px;
+                    alignment: space-between;
+
+                    Rectangle {
+                        width: 28px;
+                        height: 22px;
+                        background: theme-btn.has-hover || root.theme-dropdown-open ? root.accent : root.bar-bg;
+                        border-width: 1px;
+                        border-color: root.bar-border;
+
+                        theme-btn := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.theme-dropdown-open = !root.theme-dropdown-open; }
+                        }
+
+                        Path {
+                            x: 7px;
+                            y: 4px;
+                            width: 14px;
+                            height: 14px;
+                            viewbox-width: 24;
+                            viewbox-height: 24;
+                            commands: root.theme-mode == "light"
+                                ? "M12 7a5 5 0 1 0 0 10 5 5 0 1 0 0-10z M12 1v3 M12 20v3 M4.2 4.2l2.1 2.1 M17.7 17.7l2.1 2.1 M1 12h3 M20 12h3"
+                                : (root.theme-mode == "dark"
+                                    ? "M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"
+                                    : "M3 4h18v12H3z M8 20h8 M12 16v4");
+                            fill: transparent;
+                            stroke: theme-btn.has-hover || root.theme-dropdown-open ? #FFFFFF : root.bar-fg;
+                            stroke-width: 1.8px;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 8px;
+
+                        Text {
+                            text: "powered by JoseIce";
+                            color: root.is-light-theme ? #3A224ACC : #E6D4F4BB;
+                            font-family: "Segoe UI";
+                            font-size: 11px;
+                            vertical-alignment: center;
+                        }
+
+                        Text {
+                            text: "v. omega 01";
+                            color: root.accent;
+                            font-family: "Segoe UI";
+                            font-size: 11px;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            // Dropdown de Tema
+            if root.theme-dropdown-open : Rectangle {
+                x: 10px;
+                y: parent.height - 116px;
+                width: 204px;
+                height: 82px;
+                background: root.bar-bg;
+                border-width: 1px;
+                border-color: root.accent;
+
+                VerticalLayout {
+                    padding: 3px;
+                    spacing: 2px;
+
+                    Rectangle {
+                        height: 24px;
+                        background: root.theme-mode == "light" ? root.accent : (t1.has-hover ? root.accent-hover.with-alpha(0.35) : transparent);
+                        t1 := TouchArea { mouse-cursor: pointer; clicked => { root.theme-dropdown-open = false; root.set-theme-mode("light"); } }
+                        Text { x: 8px; text: "Claro"; color: root.theme-mode == "light" ? #FFFFFF : root.bar-fg; font-family: "Segoe UI"; font-size: 11px; vertical-alignment: center; }
+                    }
+                    Rectangle {
+                        height: 24px;
+                        background: root.theme-mode == "dark" ? root.accent : (t2.has-hover ? root.accent-hover.with-alpha(0.35) : transparent);
+                        t2 := TouchArea { mouse-cursor: pointer; clicked => { root.theme-dropdown-open = false; root.set-theme-mode("dark"); } }
+                        Text { x: 8px; text: "Oscuro"; color: root.theme-mode == "dark" ? #FFFFFF : root.bar-fg; font-family: "Segoe UI"; font-size: 11px; vertical-alignment: center; }
+                    }
+                    Rectangle {
+                        height: 24px;
+                        background: root.theme-mode == "system" ? root.accent : (t3.has-hover ? root.accent-hover.with-alpha(0.35) : transparent);
+                        t3 := TouchArea { mouse-cursor: pointer; clicked => { root.theme-dropdown-open = false; root.set-theme-mode("system"); } }
+                        Text { x: 8px; text: "Sincronizado con el sistema"; color: root.theme-mode == "system" ? #FFFFFF : root.bar-fg; font-family: "Segoe UI"; font-size: 11px; vertical-alignment: center; }
+                    }
+                }
+            }
+
+            // Tooltip flotante ENCIMA del cursor (y - height - 8px)
+            if root.tooltip-visible : Rectangle {
+                width: 310px;
+                height: 32px;
+                x: clamp(root.tooltip-cursor-x - self.width / 2, 8px, parent.width - self.width - 8px);
+                y: clamp(root.tooltip-cursor-y - self.height - 8px, 6px, parent.height - self.height - 6px);
+                background: root.is-light-theme ? #FFFFFF : #120B18;
+                border-width: 2px;
+                border-color: root.accent;
+
+                Text {
+                    x: 10px;
+                    width: parent.width - 20px;
+                    height: parent.height;
+                    text: root.tooltip-text;
+                    color: root.is-light-theme ? #181020 : #FFFFFF;
+                    font-family: "Segoe UI";
+                    font-size: 12px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+    }
+}
+
+export component ScrollControlWindow inherits Window {
+    title: "LamTools Scroll";
+    no-frame: true;
+    always-on-top: true;
+    width: 340px;
+    height: 70px;
+    background: transparent;
+    forward-focus: sc-focus;
+
+    in-out property <bool> is-light-theme: false;
+    in-out property <bool> capturing-scroll: true;
+    in-out property <int> stitched-width: 0;
+    in-out property <int> stitched-height: 0;
+
+    callback toggle-capture();
+    callback finish-and-edit();
+
+    property <color> accent: root.is-light-theme ? #9B59B6 : #7D3C98;
+    property <color> accent-hover: root.is-light-theme ? #A569BD : #5B2C6F;
+    property <color> ui-bg: root.is-light-theme ? #F6EFFAF5 : #1C1324F5;
+    property <color> ui-fg: root.is-light-theme ? #241430 : #F3E9FA;
+
+    sc-focus := FocusScope {
+        width: 100%;
+        height: 100%;
+
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.finish-and-edit();
+                return accept;
+            }
+            return reject;
+        }
+
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            background: root.ui-bg;
+            border-width: 2px;
+            border-color: root.accent;
+
+            VerticalLayout {
+                padding: 8px;
+                spacing: 6px;
+
+                HorizontalLayout {
+                    spacing: 6px;
+                    height: 30px;
+
+                    Rectangle {
+                        width: 104px;
+                        background: root.capturing-scroll ? #8E44AD : #FFFFFF1A;
+                        border-width: 1px;
+                        border-color: root.accent;
+                        b-st := TouchArea { mouse-cursor: pointer; clicked => { root.toggle-capture(); } }
+                        Text {
+                            text: root.capturing-scroll ? "Pausar" : "Iniciar";
+                            color: root.capturing-scroll || b-st.has-hover ? #FFFFFF : root.ui-fg;
+                            font-family: "Segoe UI";
+                            font-size: 11px;
+                            font-weight: 700;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        background: b-fn.has-hover ? root.accent-hover : root.accent;
+                        border-width: 1px;
+                        border-color: #FFFFFF44;
+                        b-fn := TouchArea { mouse-cursor: pointer; clicked => { root.finish-and-edit(); } }
+                        Text {
+                            text: "Listo (Esc)";
+                            color: #FFFFFF;
+                            font-family: "Segoe UI";
+                            font-size: 11px;
+                            font-weight: 700;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                Text {
+                    text: "Usa la rueda del mouse dentro del marco · " + root.stitched-width + " × " + root.stitched-height + " px";
+                    color: root.ui-fg;
+                    font-family: "Segoe UI";
+                    font-size: 10px;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+    }
+}
+
+component SideToolBtn inherits Rectangle {
+    in property <string> label;
+    in property <string> tooltip;
+    in property <string> icon-commands;
+    in property <bool> expanded: false;
+    in property <bool> active: false;
+    in property <bool> is-light: false;
+    in property <color> accent: #9B59B6;
+    in property <color> accent-border: #D2B4DE;
+    callback clicked();
+    callback hovered(bool, string, length);
+
+    height: 30px;
+    background: root.active ? root.accent : (t.has-hover ? (root.is-light ? #9B59B626 : #7D3C9840) : transparent);
+    border-width: root.active ? 1px : 0px;
+    border-color: root.accent-border;
+
+    t := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+        changed has-hover => {
+            if (!root.expanded) {
+                root.hovered(self.has-hover, root.tooltip, root.y);
+            }
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 8px;
+        spacing: 10px;
+        alignment: start;
+
+        Path {
+            width: 18px;
+            height: 18px;
+            y: (parent.height - self.height) / 2;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: root.icon-commands;
+            fill: transparent;
+            stroke: root.active ? #FFFFFF : (root.is-light ? #241430 : #F2E8FA);
+            stroke-width: 1.9px;
+        }
+
+        if root.expanded : Text {
+            text: root.label;
+            color: root.active ? #FFFFFF : (root.is-light ? #241430 : #F2E8FA);
+            font-family: "Segoe UI";
+            font-size: 12px;
+            font-weight: root.active ? 700 : 500;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+component GroupedSideToolBtn inherits Rectangle {
+    in property <string> label;
+    in property <string> tooltip;
+    in property <string> icon-commands;
+    in property <bool> expanded: false;
+    in property <bool> active: false;
+    in property <bool> is-light: false;
+    in property <color> accent: #9B59B6;
+    in property <color> accent-border: #D2B4DE;
+    callback clicked();
+    callback open-submenu();
+    callback hovered(bool, string, length);
+
+    height: 30px;
+    background: root.active ? root.accent : (t.has-hover ? (root.is-light ? #9B59B626 : #7D3C9840) : transparent);
+    border-width: root.active ? 1px : 0px;
+    border-color: root.accent-border;
+
+    t := TouchArea {
+        mouse-cursor: pointer;
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down) {
+                if (ev.button == PointerEventButton.right) {
+                    root.open-submenu();
+                } else if (ev.button == PointerEventButton.left) {
+                    root.clicked();
+                }
+            }
+        }
+        changed has-hover => {
+            if (!root.expanded) {
+                root.hovered(self.has-hover, root.tooltip, root.y);
+            }
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 14px;
+        spacing: 10px;
+        alignment: start;
+
+        Path {
+            width: 18px;
+            height: 18px;
+            y: (parent.height - self.height) / 2;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: root.icon-commands;
+            fill: transparent;
+            stroke: root.active ? #FFFFFF : (root.is-light ? #241430 : #F2E8FA);
+            stroke-width: 1.9px;
+        }
+
+        if root.expanded : Text {
+            text: root.label;
+            color: root.active ? #FFFFFF : (root.is-light ? #241430 : #F2E8FA);
+            font-family: "Segoe UI";
+            font-size: 12px;
+            font-weight: root.active ? 700 : 500;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    // Triángulo indicador en esquina inferior derecha (estilo Photoshop)
+    Rectangle {
+        x: parent.width - 12px;
+        y: parent.height - 12px;
+        width: 12px;
+        height: 12px;
+        background: tri-t.has-hover ? #FFFFFF33 : transparent;
+
+        tri-t := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.open-submenu(); }
+        }
+
+        Path {
+            x: 3px;
+            y: 3px;
+            width: 7px;
+            height: 7px;
+            viewbox-width: 10;
+            viewbox-height: 10;
+            commands: "M9 2 L9 9 L2 9 Z";
+            fill: root.active ? #FFFFFF : (root.is-light ? #241430 : #F2E8FA);
+        }
+    }
+}
+
+component TopActionBtn inherits Rectangle {
+    in property <string> label;
+    in property <string> icon-commands;
+    in property <bool> primary: false;
+    in property <bool> is-light: false;
+    in property <color> accent: #9B59B6;
+    in property <color> accent-hover: #A569BD;
+    callback clicked();
+
+    height: 30px;
+    min-width: 84px;
+    background: root.primary
+        ? (t.has-hover ? root.accent-hover : root.accent)
+        : (t.has-hover ? (root.is-light ? #EBDDF4 : #402654) : (root.is-light ? #F4ECF9 : #261833));
+    border-width: 1px;
+    border-color: root.accent;
+
+    t := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 6px;
+        alignment: center;
+
+        Path {
+            width: 14px;
+            height: 14px;
+            y: (parent.height - self.height) / 2;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: root.icon-commands;
+            fill: transparent;
+            stroke: root.primary ? #FFFFFF : (root.is-light ? #241430 : #F2E8FA);
+            stroke-width: 2px;
+        }
+
+        Text {
+            text: root.label;
+            color: root.primary ? #FFFFFF : (root.is-light ? #241430 : #F2E8FA);
+            font-family: "Segoe UI";
+            font-size: 11px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component OverlayWindow inherits Window {
+    title: "LamTools";
+    no-frame: true;
+    always-on-top: true;
+    background: #100B14;
+    forward-focus: focus-scope;
+
+    in property <image> screen-snapshot;
+    in property <image> magnifier-image;
+    in property <image> edited-image;
+    in property <image> sv-gradient-image;
+    in property <image> hue-gradient-image;
+    in-out property <bool> is-light-theme: false;
+
+    in-out property <string> mode: "capture-rect";
+    in-out property <color> mode-color: #9B59B6;
+    in-out property <length> cursor-x: -1px;
+    in-out property <length> cursor-y: -1px;
+    in-out property <bool> pointer-hovering: false;
+    in-out property <int> coord-x: 0;
+    in-out property <int> coord-y: 0;
+    in-out property <bool> dragging: false;
+    in-out property <length> start-x: 0px;
+    in-out property <length> start-y: 0px;
+    in-out property <length> end-x: 0px;
+    in-out property <length> end-y: 0px;
+    in-out property <string> freehand-commands: "";
+
+    // Selector de color de pantalla + tarjeta flotante completa
+    in-out property <color> picked-color: #9B59B6;
+    in-out property <string> picked-hex: "#9B59B6";
+    in-out property <string> picked-rgb: "155, 89, 182";
+    in-out property <string> picked-rgba: "155, 89, 182, 255";
+    in-out property <string> picked-hsl: "283°, 39%, 53%";
+    in-out property <string> picked-hsv: "283°, 51%, 71%";
+    in-out property <string> picked-cmyk: "15%, 51%, 0%, 29%";
+    in-out property <bool> color-card-open: false;
+    in-out property <string> color-card-status: "Haz clic en un formato o tono para copiar";
+    in-out property <color> shade-0: #D7BDE2;
+    in-out property <string> shade-0-hex: "#D7BDE2";
+    in-out property <color> shade-1: #BB8FCE;
+    in-out property <string> shade-1-hex: "#BB8FCE";
+    in-out property <color> shade-2: #9B59B6;
+    in-out property <string> shade-2-hex: "#9B59B6";
+    in-out property <color> shade-3: #7D3C98;
+    in-out property <string> shade-3-hex: "#7D3C98";
+    in-out property <color> shade-4: #5B2C6F;
+    in-out property <string> shade-4-hex: "#5B2C6F";
+
+    // Panel limpio de OCR
+    in-out property <bool> ocr-panel-open: false;
+    in-out property <string> ocr-extracted-text: "";
+
+    // Modo ventana
+    in-out property <bool> has-window-rect: false;
+    in-out property <length> win-x: 0px;
+    in-out property <length> win-y: 0px;
+    in-out property <length> win-w: 0px;
+    in-out property <length> win-h: 0px;
+
+    // Estado de edición in-place (Lightshot)
+    in-out property <bool> editing: false;
+    in-out property <length> crop-x: 100px;
+    in-out property <length> crop-y: 100px;
+    in-out property <length> crop-w: 300px;
+    in-out property <length> crop-h: 200px;
+    in-out property <int> crop-img-w: 300;
+    in-out property <int> crop-img-h: 200;
+    in-out property <bool> sidebar-expanded: false;
+    in-out property <bool> color-popover-open: false;
+    in-out property <bool> thickness-popover-open: false;
+    in-out property <bool> arrows-menu-open: false;
+    in-out property <bool> shapes-menu-open: false;
+    in-out property <bool> font-menu-open: false;
+    in-out property <string> side-tooltip-text: "";
+    in-out property <bool> side-tooltip-visible: false;
+    in-out property <length> side-tooltip-y: 0px;
+    in-out property <string> active-tool: "arrow-single";
+    in-out property <string> active-arrow-sub: "arrow-single";
+    in-out property <string> active-shape-sub: "rect";
+    in-out property <bool> fill-shapes: false;
+    in-out property <int> stroke-thickness: 4;
+
+    // Selector estilo Photoshop (Rojo #FF0000 Frontal / Blanco #FFFFFF Secundario por defecto)
+    in-out property <color> fg-color: #FF0000;
+    in-out property <string> fg-hex: "#FF0000";
+    in-out property <color> bg-color: #FFFFFF;
+    in-out property <string> bg-hex: "#FFFFFF";
+    in-out property <bool> editing-fg: true;
+    in-out property <color> active-picker-color: root.editing-fg ? root.fg-color : root.bg-color;
+    in-out property <string> active-picker-hex: root.editing-fg ? root.fg-hex : root.bg-hex;
+    in-out property <float> picker-sat: 1.0;
+    in-out property <float> picker-val: 1.0;
+    in-out property <float> picker-hue: 0.0;
+
+    // Herramienta de Texto mejorada (vacía por defecto, fuente, tamaño, fondo y sombra)
+    in-out property <bool> text-box-active: false;
+    in-out property <length> text-box-x: 20px;
+    in-out property <length> text-box-y: 20px;
+    in-out property <string> text-to-place: "";
+    in-out property <string> text-font-family: "Segoe UI";
+    in-out property <int> text-font-size: 20;
+    in-out property <bool> text-has-bg: false;
+    in-out property <bool> text-shadow: true;
+
+    callback cancel();
+    callback freehand-point(float, float);
+    callback freehand-reset();
+    callback pointer-moved-at(float, float);
+    callback selection-finished(float, float, float, float);
+    callback window-clicked();
+    callback color-picked();
+    callback copy-text-requested(string);
+
+    callback edit-tool-changed(string);
+    callback edit-thickness-changed(int);
+    callback edit-fill-changed(bool);
+    callback edit-text-changed(string, string, int, bool, bool);
+    callback swap-colors();
+    callback reset-colors();
+    callback open-emoji-panel();
+    callback toggle-color-popover(bool);
+    callback spectrum-sv-picked(float, float);
+    callback spectrum-hue-picked(float);
+    callback spectrum-hex-edited(string);
+    callback edit-down(float, float);
+    callback edit-move(float, float);
+    callback edit-up(float, float);
+    callback edit-undo();
+    callback edit-copy();
+    callback edit-save();
+
+    public function focus-canvas-text() {
+        canvas-text-input.focus();
+    }
+
+    property <length> sel-x: min(root.start-x, root.end-x);
+    property <length> sel-y: min(root.start-y, root.end-y);
+    property <length> sel-w: abs(root.end-x - root.start-x);
+    property <length> sel-h: abs(root.end-y - root.start-y);
+
+    property <length> mag-box-w: 132px;
+    property <length> mag-box-h: root.mode == "color-picker" ? 174px : 150px;
+    property <length> mag-x: (root.cursor-x + 22px + root.mag-box-w > root.width)
+        ? (root.cursor-x - root.mag-box-w - 18px)
+        : (root.cursor-x + 22px);
+    property <length> mag-y: (root.cursor-y + 22px + root.mag-box-h > root.height)
+        ? (root.cursor-y - root.mag-box-h - 18px)
+        : (root.cursor-y + 22px);
+
+    // Paleta global Lila / Morado
+    property <color> accent: root.is-light-theme ? #9B59B6 : #7D3C98;
+    property <color> accent-hover: root.is-light-theme ? #A569BD : #5B2C6F;
+    property <color> accent-border: root.is-light-theme ? #D2B4DE : #BB8FCE;
+    property <color> ui-bg: root.is-light-theme ? #F6EFFAF5 : #1A1122F5;
+    property <color> ui-fg: root.is-light-theme ? #241430 : #F2E8FA;
+    property <color> ui-border: root.is-light-theme ? #9B59B688 : #7D3C98AA;
+
+    property <length> sb-w: root.sidebar-expanded ? 160px : 44px;
+    property <length> sb-h: root.sidebar-expanded ? 404px : 386px;
+    property <length> sb-x: root.crop-x >= (root.sb-w + 12px)
+        ? (root.crop-x - root.sb-w - 8px)
+        : min(root.width - root.sb-w - 8px, root.crop-x + root.crop-w + 8px);
+    property <length> sb-y: clamp(root.crop-y, 8px, max(8px, root.height - root.sb-h - 8px));
+
+    focus-scope := FocusScope {
+        width: 100%;
+        height: 100%;
+
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.cursor-x = -1px;
+                root.cursor-y = -1px;
+                root.cancel();
+                return accept;
+            }
+            if (root.editing && event.modifiers.control && (event.text == "z" || event.text == "Z")) {
+                root.edit-undo();
+                return accept;
+            }
+            if (root.editing && !root.text-box-active && (event.text == "x" || event.text == "X")) {
+                root.swap-colors();
+                return accept;
+            }
+            return reject;
+        }
+
+        Image {
+            width: 100%;
+            height: 100%;
+            source: root.screen-snapshot;
+            image-fit: fill;
+        }
+
+        if !root.editing && !root.color-card-open && !root.ocr-panel-open && root.mode != "color-picker" : Rectangle {
+            width: 100%;
+            height: 100%;
+            background: #00000050;
+        }
+
+        if root.editing : Rectangle { x: 0px; y: 0px; width: 100%; height: root.crop-y; background: #00000099; }
+        if root.editing : Rectangle { x: 0px; y: root.crop-y + root.crop-h; width: 100%; height: max(0px, root.height - root.crop-y - root.crop-h); background: #00000099; }
+        if root.editing : Rectangle { x: 0px; y: root.crop-y; width: root.crop-x; height: root.crop-h; background: #00000099; }
+        if root.editing : Rectangle { x: root.crop-x + root.crop-w; y: root.crop-y; width: max(0px, root.width - root.crop-x - root.crop-w); height: root.crop-h; background: #00000099; }
+
+        // ============================================================
+        // MODO SELECCIÓN
+        // ============================================================
+        if !root.editing && !root.color-card-open && !root.ocr-panel-open && root.mode != "color-picker" && root.pointer-hovering && root.cursor-x >= 0px && root.cursor-y >= 0px : Rectangle {
+            x: 0px;
+            y: root.cursor-y;
+            width: 100%;
+            height: 1px;
+            background: root.accent.with-alpha(0.85);
+        }
+
+        if !root.editing && !root.color-card-open && !root.ocr-panel-open && root.mode != "color-picker" && root.pointer-hovering && root.cursor-x >= 0px && root.cursor-y >= 0px : Rectangle {
+            x: root.cursor-x;
+            y: 0px;
+            width: 1px;
+            height: 100%;
+            background: root.accent.with-alpha(0.85);
+        }
+
+        if !root.editing && !root.color-card-open && !root.ocr-panel-open && root.mode == "capture-window" && root.has-window-rect : Rectangle {
+            x: root.win-x;
+            y: root.win-y;
+            width: root.win-w;
+            height: root.win-h;
+            background: root.accent.with-alpha(0.16);
+            border-width: 3px;
+            border-color: root.accent;
+        }
+
+        if !root.editing && !root.color-card-open && !root.ocr-panel-open && root.dragging && (root.mode == "capture-rect" || root.mode == "capture-scroll" || root.mode == "ocr-text") : Rectangle {
+            x: root.sel-x;
+            y: root.sel-y;
+            width: root.sel-w;
+            height: root.sel-h;
+            background: root.accent.with-alpha(0.18);
+            border-width: 2px;
+            border-color: root.accent;
+        }
+
+        if !root.editing && !root.color-card-open && !root.ocr-panel-open && root.dragging && root.mode == "capture-circle" : Rectangle {
+            x: root.sel-x;
+            y: root.sel-y;
+            width: root.sel-w;
+            height: root.sel-h;
+            border-radius: min(root.sel-w, root.sel-h) / 2;
+            background: root.accent.with-alpha(0.18);
+            border-width: 2px;
+            border-color: root.accent;
+        }
+
+        if !root.editing && !root.color-card-open && !root.ocr-panel-open && root.dragging && root.mode == "capture-free" : Path {
+            width: 100%;
+            height: 100%;
+            viewbox-width: root.width / 1px;
+            viewbox-height: root.height / 1px;
+            commands: root.freehand-commands;
+            fill: root.accent.with-alpha(0.18);
+            stroke: root.accent;
+            stroke-width: 2.5px;
+        }
+
+        // Lupa 6x (120x120)
+        if !root.editing && !root.color-card-open && !root.ocr-panel-open && root.pointer-hovering && root.cursor-x >= 0px && root.cursor-y >= 0px : Rectangle {
+            x: root.mag-x;
+            y: root.mag-y;
+            width: root.mag-box-w;
+            height: root.mag-box-h;
+            background: root.ui-bg;
+            border-width: 1px;
+            border-color: root.accent;
+
+            VerticalLayout {
+                padding: 5px;
+                spacing: 4px;
+
+                Rectangle {
+                    width: 120px;
+                    height: 120px;
+                    border-width: 1px;
+                    border-color: root.ui-border;
+
+                    Image {
+                        width: 100%;
+                        height: 100%;
+                        source: root.magnifier-image;
+                        image-fit: fill;
+                    }
+
+                    Rectangle { x: 0px; y: 60px; width: 120px; height: 1px; background: #FF2020DD; }
+                    Rectangle { x: 60px; y: 0px; width: 1px; height: 120px; background: #FF2020DD; }
+                }
+
+                Text {
+                    text: "X: " + root.coord-x + "  Y: " + root.coord-y;
+                    color: root.ui-fg;
+                    font-family: "Segoe UI";
+                    font-size: 11px;
+                    horizontal-alignment: center;
+                }
+
+                if root.mode == "color-picker" : HorizontalLayout {
+                    spacing: 6px;
+                    height: 20px;
+
+                    Rectangle {
+                        width: 18px;
+                        height: 18px;
+                        background: root.picked-color;
+                        border-width: 1px;
+                        border-color: root.ui-border;
+                    }
+
+                    Text {
+                        text: root.picked-hex + " (" + root.picked-rgb + ")";
+                        color: root.ui-fg;
+                        font-family: "Segoe UI";
+                        font-size: 10px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+            }
+        }
+
+        if !root.editing && !root.color-card-open && !root.ocr-panel-open : touch-area := TouchArea {
+            x: 0px;
+            y: 0px;
+            width: 100%;
+            height: 100%;
+            mouse-cursor: root.mode == "color-picker" ? default : crosshair;
+
+            changed has-hover => {
+                root.pointer-hovering = self.has-hover;
+            }
+
+            moved => {
+                root.cursor-x = self.mouse-x;
+                root.cursor-y = self.mouse-y;
+                if (root.dragging) {
+                    root.end-x = self.mouse-x;
+                    root.end-y = self.mouse-y;
+                    if (root.mode == "capture-free") {
+                        root.freehand-point(self.mouse-x / 1px, self.mouse-y / 1px);
+                    }
+                }
+                root.pointer-moved-at(self.mouse-x / 1px, self.mouse-y / 1px);
+            }
+
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) {
+                    root.cursor-x = self.mouse-x;
+                    root.cursor-y = self.mouse-y;
+                    if (event.button == PointerEventButton.right) {
+                        root.cursor-x = -1px;
+                        root.cursor-y = -1px;
+                        root.cancel();
+                    } else if (event.button == PointerEventButton.left) {
+                        if (root.mode == "color-picker") {
+                            root.color-picked();
+                            root.cursor-x = -1px;
+                            root.cursor-y = -1px;
+                        } else if (root.mode == "capture-window") {
+                            root.cursor-x = -1px;
+                            root.cursor-y = -1px;
+                            root.window-clicked();
+                        } else {
+                            root.dragging = true;
+                            root.start-x = self.mouse-x;
+                            root.start-y = self.mouse-y;
+                            root.end-x = self.mouse-x;
+                            root.end-y = self.mouse-y;
+                            if (root.mode == "capture-free") {
+                                root.freehand-reset();
+                                root.freehand-point(self.mouse-x / 1px, self.mouse-y / 1px);
+                            }
+                        }
+                    }
+                } else if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left) {
+                    root.cursor-x = -1px;
+                    root.cursor-y = -1px;
+                    if (root.dragging) {
+                        root.dragging = false;
+                        root.selection-finished(
+                            root.sel-x / 1px,
+                            root.sel-y / 1px,
+                            root.sel-w / 1px,
+                            root.sel-h / 1px
+                        );
+                    }
+                }
+            }
+        }
+
+        // ============================================================
+        // TARJETA FLOTANTE DEL SELECTOR DE COLOR (HEX, RGB, RGBA, HSL, HSV, CMYK)
+        // ============================================================
+        if root.color-card-open : Rectangle {
+            width: 100%;
+            height: 100%;
+            background: #00000066;
+
+            Rectangle {
+                width: 360px;
+                height: 368px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                background: root.ui-bg;
+                border-width: 1px;
+                border-color: root.accent;
+
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 7px;
+
+                    HorizontalLayout {
+                        spacing: 12px;
+                        height: 48px;
+
+                        Rectangle {
+                            width: 48px;
+                            height: 48px;
+                            background: root.picked-color;
+                            border-width: 1px;
+                            border-color: root.ui-border;
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 2px;
+                            Text { text: "Selector de Color"; color: root.ui-fg; font-family: "Segoe UI"; font-size: 14px; font-weight: 700; }
+                            Text { text: root.color-card-status; color: #9A88AA; font-family: "Segoe UI"; font-size: 11px; overflow: elide; }
+                        }
+                    }
+
+                    Rectangle { height: 26px; background: hx.has-hover ? root.accent : #9B59B620; hx := TouchArea { mouse-cursor: pointer; clicked => { root.color-card-status = "Copiado: " + root.picked-hex; root.copy-text-requested(root.picked-hex); } } Text { x: 10px; text: "HEX:   " + root.picked-hex; color: hx.has-hover ? #FFFFFF : root.ui-fg; font-family: "Segoe UI"; font-size: 11px; font-weight: 600; vertical-alignment: center; } }
+                    Rectangle { height: 26px; background: rg.has-hover ? root.accent : #9B59B620; rg := TouchArea { mouse-cursor: pointer; clicked => { root.color-card-status = "Copiado: rgb(" + root.picked-rgb + ")"; root.copy-text-requested("rgb(" + root.picked-rgb + ")"); } } Text { x: 10px; text: "RGB:   rgb(" + root.picked-rgb + ")"; color: rg.has-hover ? #FFFFFF : root.ui-fg; font-family: "Segoe UI"; font-size: 11px; font-weight: 600; vertical-alignment: center; } }
+                    Rectangle { height: 26px; background: rga.has-hover ? root.accent : #9B59B620; rga := TouchArea { mouse-cursor: pointer; clicked => { root.color-card-status = "Copiado: rgba(" + root.picked-rgba + ")"; root.copy-text-requested("rgba(" + root.picked-rgba + ")"); } } Text { x: 10px; text: "RGBA:  rgba(" + root.picked-rgba + ")"; color: rga.has-hover ? #FFFFFF : root.ui-fg; font-family: "Segoe UI"; font-size: 11px; font-weight: 600; vertical-alignment: center; } }
+                    Rectangle { height: 26px; background: hs.has-hover ? root.accent : #9B59B620; hs := TouchArea { mouse-cursor: pointer; clicked => { root.color-card-status = "Copiado: hsl(" + root.picked-hsl + ")"; root.copy-text-requested("hsl(" + root.picked-hsl + ")"); } } Text { x: 10px; text: "HSL:   hsl(" + root.picked-hsl + ")"; color: hs.has-hover ? #FFFFFF : root.ui-fg; font-family: "Segoe UI"; font-size: 11px; font-weight: 600; vertical-alignment: center; } }
+                    Rectangle { height: 26px; background: hsv.has-hover ? root.accent : #9B59B620; hsv := TouchArea { mouse-cursor: pointer; clicked => { root.color-card-status = "Copiado: hsv(" + root.picked-hsv + ")"; root.copy-text-requested("hsv(" + root.picked-hsv + ")"); } } Text { x: 10px; text: "HSV:   hsv(" + root.picked-hsv + ")"; color: hsv.has-hover ? #FFFFFF : root.ui-fg; font-family: "Segoe UI"; font-size: 11px; font-weight: 600; vertical-alignment: center; } }
+                    Rectangle { height: 26px; background: cm.has-hover ? root.accent : #9B59B620; cm := TouchArea { mouse-cursor: pointer; clicked => { root.color-card-status = "Copiado: cmyk(" + root.picked-cmyk + ")"; root.copy-text-requested("cmyk(" + root.picked-cmyk + ")"); } } Text { x: 10px; text: "CMYK:  cmyk(" + root.picked-cmyk + ")"; color: cm.has-hover ? #FFFFFF : root.ui-fg; font-family: "Segoe UI"; font-size: 11px; font-weight: 600; vertical-alignment: center; } }
+
+                    HorizontalLayout {
+                        spacing: 6px;
+                        height: 26px;
+                        Rectangle { horizontal-stretch: 1; background: root.shade-0; border-width: 1px; border-color: root.ui-border; TouchArea { mouse-cursor: pointer; clicked => { root.color-card-status = "Copiado tono: " + root.shade-0-hex; root.copy-text-requested(root.shade-0-hex); } } }
+                        Rectangle { horizontal-stretch: 1; background: root.shade-1; border-width: 1px; border-color: root.ui-border; TouchArea { mouse-cursor: pointer; clicked => { root.color-card-status = "Copiado tono: " + root.shade-1-hex; root.copy-text-requested(root.shade-1-hex); } } }
+                        Rectangle { horizontal-stretch: 1; background: root.shade-2; border-width: 2px; border-color: root.accent; TouchArea { mouse-cursor: pointer; clicked => { root.color-card-status = "Copiado tono: " + root.shade-2-hex; root.copy-text-requested(root.shade-2-hex); } } }
+                        Rectangle { horizontal-stretch: 1; background: root.shade-3; border-width: 1px; border-color: root.ui-border; TouchArea { mouse-cursor: pointer; clicked => { root.color-card-status = "Copiado tono: " + root.shade-3-hex; root.copy-text-requested(root.shade-3-hex); } } }
+                        Rectangle { horizontal-stretch: 1; background: root.shade-4; border-width: 1px; border-color: root.ui-border; TouchArea { mouse-cursor: pointer; clicked => { root.color-card-status = "Copiado tono: " + root.shade-4-hex; root.copy-text-requested(root.shade-4-hex); } } }
+                    }
+
+                    HorizontalLayout {
+                        alignment: end;
+                        TopActionBtn {
+                            label: "Cerrar (Esc)";
+                            is-light: root.is-light-theme;
+                            accent: root.accent;
+                            accent-hover: root.accent-hover;
+                            icon-commands: "M6 6L18 18 M18 6L6 18";
+                            clicked => { root.cancel(); }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ============================================================
+        // VENTANA DE OCR LIMPIA Y TEMATIZADA (Lila / Morado)
+        // ============================================================
+        if root.ocr-panel-open : Rectangle {
+            width: 100%;
+            height: 100%;
+            background: #00000077;
+
+            Rectangle {
+                width: 520px;
+                height: 350px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                background: root.ui-bg;
+                border-width: 2px;
+                border-color: root.accent;
+
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+
+                    Text {
+                        text: "Texto Extraído";
+                        color: root.ui-fg;
+                        font-family: "Segoe UI";
+                        font-size: 14px;
+                        font-weight: 700;
+                    }
+
+                    ocr-edit := TextEdit {
+                        vertical-stretch: 1;
+                        text <=> root.ocr-extracted-text;
+                        wrap: word-wrap;
+                    }
+
+                    HorizontalLayout {
+                        alignment: end;
+                        spacing: 8px;
+                        height: 32px;
+
+                        TopActionBtn {
+                            label: "Copiar";
+                            primary: true;
+                            is-light: root.is-light-theme;
+                            accent: root.accent;
+                            accent-hover: root.accent-hover;
+                            icon-commands: "M8 8h11v12H8z M5 16H4V4h11v1";
+                            clicked => {
+                                root.copy-text-requested(root.ocr-extracted-text);
+                            }
+                        }
+
+                        TopActionBtn {
+                            label: "Seleccionar todo";
+                            is-light: root.is-light-theme;
+                            accent: root.accent;
+                            accent-hover: root.accent-hover;
+                            icon-commands: "M4 6h16 M4 12h16 M4 18h10";
+                            clicked => {
+                                ocr-edit.select-all();
+                                ocr-edit.focus();
+                            }
+                        }
+
+                        TopActionBtn {
+                            label: "Cerrar";
+                            is-light: root.is-light-theme;
+                            accent: root.accent;
+                            accent-hover: root.accent-hover;
+                            icon-commands: "M6 6L18 18 M18 6L6 18";
+                            clicked => { root.cancel(); }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ============================================================
+        // MODO EDICIÓN IN-PLACE (estilo Lightshot)
+        // ============================================================
+        if root.editing : Rectangle {
+            x: root.crop-x;
+            y: root.crop-y;
+            width: root.crop-w;
+            height: root.crop-h;
+            border-width: 1px;
+            border-color: root.accent;
+
+            Image {
+                width: 100%;
+                height: 100%;
+                source: root.edited-image;
+                image-fit: fill;
+            }
+
+            edit-touch := TouchArea {
+                width: 100%;
+                height: 100%;
+                mouse-cursor: root.active-tool == "select" ? move : crosshair;
+
+                property <float> scale-x: max(root.crop-img-w, 1) / max(parent.width / 1px, 1);
+                property <float> scale-y: max(root.crop-img-h, 1) / max(parent.height / 1px, 1);
+
+                moved => {
+                    if (self.pressed) {
+                        root.edit-move((self.mouse-x / 1px) * self.scale-x, (self.mouse-y / 1px) * self.scale-y);
+                    }
+                }
+
+                pointer-event(event) => {
+                    if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                        if (root.color-popover-open) {
+                            root.color-popover-open = false;
+                            root.toggle-color-popover(false);
+                        }
+                        root.thickness-popover-open = false;
+                        root.arrows-menu-open = false;
+                        root.shapes-menu-open = false;
+                        root.font-menu-open = false;
+                        root.edit-down((self.mouse-x / 1px) * self.scale-x, (self.mouse-y / 1px) * self.scale-y);
+                    } else if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left) {
+                        root.edit-up((self.mouse-x / 1px) * self.scale-x, (self.mouse-y / 1px) * self.scale-y);
+                    }
+                }
+            }
+
+            // Cuadro de texto activo en vivo sobre el lienzo (sin texto por defecto)
+        }
+
+        // Cuadro de texto activo en vivo sobre el lienzo (siempre en scope para focus())
+        Rectangle {
+            visible: root.editing && root.text-box-active;
+            x: root.crop-x + clamp(root.text-box-x, 2px, max(2px, root.crop-w - 180px));
+            y: root.crop-y + clamp(root.text-box-y, 2px, max(2px, root.crop-h - 34px));
+            width: max(140px, min(320px, root.crop-w - clamp(root.text-box-x, 2px, max(2px, root.crop-w - 180px)) - 4px));
+            height: max(30px, root.text-font-size * 1.45px);
+            background: root.text-has-bg ? root.bg-color : #00000028;
+            border-width: 1px;
+            border-color: root.accent;
+
+            canvas-text-input := TextInput {
+                enabled: root.editing && root.text-box-active;
+                x: 6px;
+                width: parent.width - 12px;
+                height: parent.height;
+                text <=> root.text-to-place;
+                color: root.fg-color;
+                font-family: root.text-font-family;
+                font-size: root.text-font-size * 1px;
+                vertical-alignment: center;
+                edited => {
+                    root.edit-text-changed(self.text, root.text-font-family, root.text-font-size, root.text-has-bg, root.text-shadow);
+                }
+            }
+        }
+
+        // Barra Superior (Guardar, Copiar, Deshacer, Cerrar — sin impresión)
+        if root.editing : Rectangle {
+            property <length> bar-w: 388px;
+            x: clamp(root.crop-x, 8px, max(8px, root.width - self.bar-w - 8px));
+            y: root.crop-y >= 46px ? (root.crop-y - 40px) : min(root.height - 40px, root.crop-y + root.crop-h + 8px);
+            width: self.bar-w;
+            height: 36px;
+            background: root.ui-bg;
+            border-width: 1px;
+            border-color: root.ui-border;
+
+            HorizontalLayout {
+                padding: 3px;
+                spacing: 4px;
+
+                TopActionBtn { label: "Guardar"; primary: true; is-light: root.is-light-theme; accent: root.accent; accent-hover: root.accent-hover; icon-commands: "M5 3h11l3 3v15H5z M8 3v5h7V3 M8 14h8v7H8z"; clicked => { root.edit-save(); } }
+                TopActionBtn { label: "Copiar"; is-light: root.is-light-theme; accent: root.accent; accent-hover: root.accent-hover; icon-commands: "M8 8h11v12H8z M5 16H4V4h11v1"; clicked => { root.edit-copy(); } }
+                TopActionBtn { label: "Deshacer"; is-light: root.is-light-theme; accent: root.accent; accent-hover: root.accent-hover; icon-commands: "M9 14l-5-5 5-5 M4 9h10a5 5 0 0 1 0 10h-3"; clicked => { root.edit-undo(); } }
+                TopActionBtn { label: "Cerrar"; is-light: root.is-light-theme; accent: root.accent; accent-hover: root.accent-hover; icon-commands: "M6 6L18 18 M18 6L6 18"; clicked => { root.cancel(); } }
+            }
+        }
+
+        // Barra contextual de Texto (Tipografía y Tamaño)
+        if root.editing && (root.active-tool == "text" || root.text-box-active) : Rectangle {
+            property <length> tbar-w: 462px;
+            x: clamp(root.crop-x, 8px, max(8px, root.width - self.tbar-w - 8px));
+            y: root.crop-y >= 84px ? (root.crop-y - 76px) : min(root.height - 76px, root.crop-y + root.crop-h + 48px);
+            width: self.tbar-w;
+            height: 32px;
+            background: root.ui-bg;
+            border-width: 1px;
+            border-color: root.accent;
+
+            HorizontalLayout {
+                padding: 4px;
+                spacing: 5px;
+
+                // Botón desplegable de fuente
+                Rectangle {
+                    width: 132px;
+                    background: fm-t.has-hover ? root.accent.with-alpha(0.25) : #FFFFFF10;
+                    border-width: 1px;
+                    border-color: root.ui-border;
+                    fm-t := TouchArea { mouse-cursor: pointer; clicked => { root.font-menu-open = !root.font-menu-open; } }
+                    Text {
+                        x: 8px;
+                        width: parent.width - 16px;
+                        text: root.text-font-family + " ▾";
+                        color: root.ui-fg;
+                        font-family: "Segoe UI";
+                        font-size: 11px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+
+                // Selector de tamaño
+                HorizontalLayout {
+                    spacing: 3px;
+                    Rectangle { width: 28px; background: root.text-font-size == 14 ? root.accent : #FFFFFF10; TouchArea { mouse-cursor: pointer; clicked => { root.text-font-size = 14; root.edit-text-changed(root.text-to-place, root.text-font-family, 14, root.text-has-bg, root.text-shadow); } } Text { text: "14"; color: root.text-font-size == 14 ? #FFFFFF : root.ui-fg; font-size: 10px; horizontal-alignment: center; vertical-alignment: center; } }
+                    Rectangle { width: 28px; background: root.text-font-size == 20 ? root.accent : #FFFFFF10; TouchArea { mouse-cursor: pointer; clicked => { root.text-font-size = 20; root.edit-text-changed(root.text-to-place, root.text-font-family, 20, root.text-has-bg, root.text-shadow); } } Text { text: "20"; color: root.text-font-size == 20 ? #FFFFFF : root.ui-fg; font-size: 10px; horizontal-alignment: center; vertical-alignment: center; } }
+                    Rectangle { width: 28px; background: root.text-font-size == 28 ? root.accent : #FFFFFF10; TouchArea { mouse-cursor: pointer; clicked => { root.text-font-size = 28; root.edit-text-changed(root.text-to-place, root.text-font-family, 28, root.text-has-bg, root.text-shadow); } } Text { text: "28"; color: root.text-font-size == 28 ? #FFFFFF : root.ui-fg; font-size: 10px; horizontal-alignment: center; vertical-alignment: center; } }
+                    Rectangle { width: 28px; background: root.text-font-size == 38 ? root.accent : #FFFFFF10; TouchArea { mouse-cursor: pointer; clicked => { root.text-font-size = 38; root.edit-text-changed(root.text-to-place, root.text-font-family, 38, root.text-has-bg, root.text-shadow); } } Text { text: "38"; color: root.text-font-size == 38 ? #FFFFFF : root.ui-fg; font-size: 10px; horizontal-alignment: center; vertical-alignment: center; } }
+                    Rectangle { width: 28px; background: root.text-font-size == 48 ? root.accent : #FFFFFF10; TouchArea { mouse-cursor: pointer; clicked => { root.text-font-size = 48; root.edit-text-changed(root.text-to-place, root.text-font-family, 48, root.text-has-bg, root.text-shadow); } } Text { text: "48"; color: root.text-font-size == 48 ? #FFFFFF : root.ui-fg; font-size: 10px; horizontal-alignment: center; vertical-alignment: center; } }
+                }
+
+                // Base / Fondo detrás del texto (usa Color Secundario o transparente)
+                Rectangle {
+                    width: 56px;
+                    background: root.text-has-bg ? root.accent : #FFFFFF10;
+                    border-width: 1px;
+                    border-color: root.ui-border;
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.text-has-bg = !root.text-has-bg;
+                            root.edit-text-changed(root.text-to-place, root.text-font-family, root.text-font-size, root.text-has-bg, root.text-shadow);
+                        }
+                    }
+                    Text { text: "Fondo"; color: root.text-has-bg ? #FFFFFF : root.ui-fg; font-family: "Segoe UI"; font-size: 10px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+                }
+
+                // Sombra paralela (Drop Shadow)
+                Rectangle {
+                    width: 60px;
+                    background: root.text-shadow ? root.accent : #FFFFFF10;
+                    border-width: 1px;
+                    border-color: root.ui-border;
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.text-shadow = !root.text-shadow;
+                            root.edit-text-changed(root.text-to-place, root.text-font-family, root.text-font-size, root.text-has-bg, root.text-shadow);
+                        }
+                    }
+                    Text { text: "Sombra"; color: root.text-shadow ? #FFFFFF : root.ui-fg; font-family: "Segoe UI"; font-size: 10px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+                }
+            }
+        }
+
+        // Menú desplegable de Fuentes del sistema
+        if root.editing && root.font-menu-open : Rectangle {
+            x: clamp(root.crop-x, 8px, max(8px, root.width - 170px));
+            y: root.crop-y >= 84px ? (root.crop-y - 42px) : min(root.height - 170px, root.crop-y + root.crop-h + 82px);
+            width: 160px;
+            height: 152px;
+            background: root.ui-bg;
+            border-width: 1px;
+            border-color: root.accent;
+
+            VerticalLayout {
+                padding: 3px;
+                spacing: 2px;
+                Rectangle { height: 23px; background: root.text-font-family == "Segoe UI" ? root.accent : transparent; TouchArea { mouse-cursor: pointer; clicked => { root.text-font-family = "Segoe UI"; root.font-menu-open = false; root.edit-text-changed(root.text-to-place, "Segoe UI", root.text-font-size, root.text-has-bg, root.text-shadow); } } Text { x: 8px; text: "Segoe UI"; color: root.text-font-family == "Segoe UI" ? #FFFFFF : root.ui-fg; font-size: 11px; vertical-alignment: center; } }
+                Rectangle { height: 23px; background: root.text-font-family == "Arial" ? root.accent : transparent; TouchArea { mouse-cursor: pointer; clicked => { root.text-font-family = "Arial"; root.font-menu-open = false; root.edit-text-changed(root.text-to-place, "Arial", root.text-font-size, root.text-has-bg, root.text-shadow); } } Text { x: 8px; text: "Arial"; color: root.text-font-family == "Arial" ? #FFFFFF : root.ui-fg; font-size: 11px; vertical-alignment: center; } }
+                Rectangle { height: 23px; background: root.text-font-family == "Consolas" ? root.accent : transparent; TouchArea { mouse-cursor: pointer; clicked => { root.text-font-family = "Consolas"; root.font-menu-open = false; root.edit-text-changed(root.text-to-place, "Consolas", root.text-font-size, root.text-has-bg, root.text-shadow); } } Text { x: 8px; text: "Consolas"; color: root.text-font-family == "Consolas" ? #FFFFFF : root.ui-fg; font-size: 11px; vertical-alignment: center; } }
+                Rectangle { height: 23px; background: root.text-font-family == "Cascadia Code" ? root.accent : transparent; TouchArea { mouse-cursor: pointer; clicked => { root.text-font-family = "Cascadia Code"; root.font-menu-open = false; root.edit-text-changed(root.text-to-place, "Cascadia Code", root.text-font-size, root.text-has-bg, root.text-shadow); } } Text { x: 8px; text: "Cascadia Code"; color: root.text-font-family == "Cascadia Code" ? #FFFFFF : root.ui-fg; font-size: 11px; vertical-alignment: center; } }
+                Rectangle { height: 23px; background: root.text-font-family == "Times New Roman" ? root.accent : transparent; TouchArea { mouse-cursor: pointer; clicked => { root.text-font-family = "Times New Roman"; root.font-menu-open = false; root.edit-text-changed(root.text-to-place, "Times New Roman", root.text-font-size, root.text-has-bg, root.text-shadow); } } Text { x: 8px; text: "Times New Roman"; color: root.text-font-family == "Times New Roman" ? #FFFFFF : root.ui-fg; font-size: 11px; vertical-alignment: center; } }
+                Rectangle { height: 23px; background: root.text-font-family == "Comic Sans MS" ? root.accent : transparent; TouchArea { mouse-cursor: pointer; clicked => { root.text-font-family = "Comic Sans MS"; root.font-menu-open = false; root.edit-text-changed(root.text-to-place, "Comic Sans MS", root.text-font-size, root.text-has-bg, root.text-shadow); } } Text { x: 8px; text: "Comic Sans MS"; color: root.text-font-family == "Comic Sans MS" ? #FFFFFF : root.ui-fg; font-size: 11px; vertical-alignment: center; } }
+            }
+        }
+
+        // Barra Lateral Izquierda colapsable estilo iOS (44px -> 160px)
+        if root.editing : Rectangle {
+            width: root.sb-w;
+            height: root.sb-h;
+            x: root.sb-x;
+            y: root.sb-y;
+            background: root.ui-bg;
+            border-width: 1px;
+            border-color: root.ui-border;
+            clip: true;
+
+            animate width { duration: 160ms; easing: ease-out; }
+
+            VerticalLayout {
+                padding: 4px;
+                spacing: 2px;
+
+                Rectangle {
+                    height: 32px;
+                    background: menu-t.has-hover ? root.accent-hover : root.accent;
+
+                    menu-t := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.sidebar-expanded = !root.sidebar-expanded;
+                            root.side-tooltip-visible = false;
+                            root.thickness-popover-open = false;
+                            root.arrows-menu-open = false;
+                            root.shapes-menu-open = false;
+                            if (root.color-popover-open) {
+                                root.color-popover-open = false;
+                                root.toggle-color-popover(false);
+                            }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        spacing: 10px;
+                        alignment: start;
+
+                        Path {
+                            width: 18px;
+                            height: 18px;
+                            y: (parent.height - self.height) / 2;
+                            viewbox-width: 24;
+                            viewbox-height: 24;
+                            commands: root.sidebar-expanded ? "M15 6l-6 6 6 6" : "M4 7h16 M4 12h16 M4 17h16";
+                            stroke: #FFFFFF;
+                            stroke-width: 2.1px;
+                        }
+
+                        if root.sidebar-expanded : Text {
+                            text: "Herramientas";
+                            color: #FFFFFF;
+                            font-family: "Segoe UI";
+                            font-size: 12px;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                Rectangle { height: 1px; background: root.ui-border; }
+
+                SideToolBtn { label: "Mover"; tooltip: "Mover"; expanded: root.sidebar-expanded; active: root.active-tool == "select"; is-light: root.is-light-theme; accent: root.accent; accent-border: root.accent-border; icon-commands: "M5 3l14 9-6 2-3 6z"; clicked => { root.active-tool = "select"; root.arrows-menu-open = false; root.shapes-menu-open = false; root.edit-tool-changed("select"); } hovered(on, txt, yy) => { root.side-tooltip-visible = on; root.side-tooltip-text = txt; root.side-tooltip-y = yy; } }
+                SideToolBtn { label: "Texto"; tooltip: "Texto"; expanded: root.sidebar-expanded; active: root.active-tool == "text"; is-light: root.is-light-theme; accent: root.accent; accent-border: root.accent-border; icon-commands: "M5 6h14 M12 6v13"; clicked => { root.active-tool = "text"; root.arrows-menu-open = false; root.shapes-menu-open = false; root.edit-tool-changed("text"); } hovered(on, txt, yy) => { root.side-tooltip-visible = on; root.side-tooltip-text = txt; root.side-tooltip-y = yy; } }
+                SideToolBtn { label: "Lápiz"; tooltip: "Lápiz"; expanded: root.sidebar-expanded; active: root.active-tool == "pen"; is-light: root.is-light-theme; accent: root.accent; accent-border: root.accent-border; icon-commands: "M4 20l4-1 11-11-3-3-11 11-1 4z"; clicked => { root.active-tool = "pen"; root.arrows-menu-open = false; root.shapes-menu-open = false; root.edit-tool-changed("pen"); } hovered(on, txt, yy) => { root.side-tooltip-visible = on; root.side-tooltip-text = txt; root.side-tooltip-y = yy; } }
+
+                // Botón agrupado estilo Photoshop: Flechas y Líneas
+                GroupedSideToolBtn {
+                    label: root.active-arrow-sub == "arrow-double" ? "Flecha doble"
+                        : (root.active-arrow-sub == "line" ? "Línea recta"
+                        : (root.active-arrow-sub == "arrow-curved" ? "Flecha curva" : "Flecha"));
+                    tooltip: "Flechas (clic derecho o ◢ para variantes)";
+                    expanded: root.sidebar-expanded;
+                    active: root.active-tool == "arrow-single" || root.active-tool == "arrow-double" || root.active-tool == "line" || root.active-tool == "arrow-curved";
+                    is-light: root.is-light-theme;
+                    accent: root.accent;
+                    accent-border: root.accent-border;
+                    icon-commands: root.active-arrow-sub == "arrow-double" ? "M5 19L19 5 M13 5h6v6 M11 19H5v-6"
+                        : (root.active-arrow-sub == "line" ? "M5 19L19 5"
+                        : (root.active-arrow-sub == "arrow-curved" ? "M5 18C6 7 12 6 19 8 M14 4l5 4-4 5"
+                        : "M5 19L19 5 M11 5h8v8"));
+                    clicked => {
+                        root.active-tool = root.active-arrow-sub;
+                        root.arrows-menu-open = false;
+                        root.shapes-menu-open = false;
+                        root.edit-tool-changed(root.active-arrow-sub);
+                    }
+                    open-submenu => {
+                        root.active-tool = root.active-arrow-sub;
+                        root.arrows-menu-open = !root.arrows-menu-open;
+                        root.shapes-menu-open = false;
+                        root.edit-tool-changed(root.active-arrow-sub);
+                    }
+                    hovered(on, txt, yy) => { root.side-tooltip-visible = on; root.side-tooltip-text = txt; root.side-tooltip-y = yy; }
+                }
+
+                // Botón agrupado estilo Photoshop: Formas / Cuadros
+                GroupedSideToolBtn {
+                    label: root.active-shape-sub == "rect-dashed" ? "Discontinuo"
+                        : (root.active-shape-sub == "rect-rounded" ? "Redondeado"
+                        : (root.active-shape-sub == "ellipse" ? "Elipse"
+                        : (root.active-shape-sub == "cloud" ? "Nube" : "Cuadro")));
+                    tooltip: "Formas (clic derecho o ◢ para variantes)";
+                    expanded: root.sidebar-expanded;
+                    active: root.active-tool == "rect" || root.active-tool == "rect-dashed" || root.active-tool == "rect-rounded" || root.active-tool == "ellipse" || root.active-tool == "cloud";
+                    is-light: root.is-light-theme;
+                    accent: root.accent;
+                    accent-border: root.accent-border;
+                    icon-commands: root.active-shape-sub == "rect-dashed" ? "M4 6h4 M10 6h4 M16 6h4 M4 18h4 M10 18h4 M16 18h4 M4 8v4 M4 14v4 M20 8v4 M20 14v4"
+                        : (root.active-shape-sub == "rect-rounded" ? "M7 6h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3z"
+                        : (root.active-shape-sub == "ellipse" ? "M12 5a8 6.5 0 1 0 0 13 8 6.5 0 1 0 0-13z"
+                        : (root.active-shape-sub == "cloud" ? "M7 18h10a4 4 0 0 0 .8-7.9A5 5 0 0 0 8 9a3.5 3.5 0 0 0-1 9z"
+                        : "M4 6h16v12H4z")));
+                    clicked => {
+                        root.active-tool = root.active-shape-sub;
+                        root.shapes-menu-open = false;
+                        root.arrows-menu-open = false;
+                        root.edit-tool-changed(root.active-shape-sub);
+                    }
+                    open-submenu => {
+                        root.active-tool = root.active-shape-sub;
+                        root.shapes-menu-open = !root.shapes-menu-open;
+                        root.arrows-menu-open = false;
+                        root.edit-tool-changed(root.active-shape-sub);
+                    }
+                    hovered(on, txt, yy) => { root.side-tooltip-visible = on; root.side-tooltip-text = txt; root.side-tooltip-y = yy; }
+                }
+
+                SideToolBtn { label: "Blur"; tooltip: "Blur"; expanded: root.sidebar-expanded; active: root.active-tool == "pixelate"; is-light: root.is-light-theme; accent: root.accent; accent-border: root.accent-border; icon-commands: "M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z"; clicked => { root.active-tool = "pixelate"; root.arrows-menu-open = false; root.shapes-menu-open = false; root.edit-tool-changed("pixelate"); } hovered(on, txt, yy) => { root.side-tooltip-visible = on; root.side-tooltip-text = txt; root.side-tooltip-y = yy; } }
+                SideToolBtn { label: "Resaltador"; tooltip: "Pluma / Resaltador"; expanded: root.sidebar-expanded; active: root.active-tool == "highlight"; is-light: root.is-light-theme; accent: root.accent; accent-border: root.accent-border; icon-commands: "M4 16h16v4H4z M7 12l7-8 4 4-7 8z"; clicked => { root.active-tool = "highlight"; root.arrows-menu-open = false; root.shapes-menu-open = false; root.edit-tool-changed("highlight"); } hovered(on, txt, yy) => { root.side-tooltip-visible = on; root.side-tooltip-text = txt; root.side-tooltip-y = yy; } }
+                SideToolBtn { label: "Emoji (Win+.)"; tooltip: "Emoji"; expanded: root.sidebar-expanded; active: false; is-light: root.is-light-theme; accent: root.accent; accent-border: root.accent-border; icon-commands: "M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18z M9 10h.01 M15 10h.01 M8 14c1.5 2 6.5 2 8 0"; clicked => { root.active-tool = "text"; root.arrows-menu-open = false; root.shapes-menu-open = false; root.edit-tool-changed("text"); root.open-emoji-panel(); } hovered(on, txt, yy) => { root.side-tooltip-visible = on; root.side-tooltip-text = txt; root.side-tooltip-y = yy; } }
+
+                Rectangle { height: 1px; background: root.ui-border; }
+
+                // Selector de Color Estilo Adobe Photoshop (Frontal + Secundario + ⇄ + D)
+                Rectangle {
+                    height: 40px;
+
+                    // Cuadro Secundario (Fondo, abajo a la derecha)
+                    Rectangle {
+                        x: 16px;
+                        y: 14px;
+                        width: 18px;
+                        height: 18px;
+                        background: root.bg-color;
+                        border-width: !root.editing-fg ? 2px : 1px;
+                        border-color: !root.editing-fg ? root.accent : #FFFFFF;
+
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.editing-fg = false;
+                                root.color-popover-open = !root.color-popover-open || root.editing-fg;
+                                root.thickness-popover-open = false;
+                                root.toggle-color-popover(root.color-popover-open);
+                            }
+                        }
+                    }
+
+                    // Cuadro Principal (Frontal, arriba a la izquierda)
+                    Rectangle {
+                        x: 5px;
+                        y: 5px;
+                        width: 18px;
+                        height: 18px;
+                        background: root.fg-color;
+                        border-width: root.editing-fg ? 2px : 1px;
+                        border-color: root.editing-fg ? root.accent : #FFFFFF;
+
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.editing-fg = true;
+                                root.color-popover-open = !root.color-popover-open || !root.editing-fg;
+                                root.thickness-popover-open = false;
+                                root.toggle-color-popover(root.color-popover-open);
+                            }
+                        }
+                    }
+
+                    // Botón Invertir (⇄) esquina superior derecha
+                    Rectangle {
+                        x: 24px;
+                        y: 2px;
+                        width: 14px;
+                        height: 14px;
+                        background: sw-t.has-hover ? root.accent : transparent;
+                        sw-t := TouchArea { mouse-cursor: pointer; clicked => { root.swap-colors(); } }
+                        Text { text: "⇄"; color: root.ui-fg; font-size: 9px; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+
+                    // Botón Reset (D) esquina inferior izquierda
+                    Rectangle {
+                        x: 3px;
+                        y: 25px;
+                        width: 12px;
+                        height: 12px;
+                        background: rs-t.has-hover ? root.accent : transparent;
+                        rs-t := TouchArea { mouse-cursor: pointer; clicked => { root.reset-colors(); } }
+                        Text { text: "D"; color: root.ui-fg; font-size: 8px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+
+                    if root.sidebar-expanded : Text {
+                        x: 44px;
+                        y: 12px;
+                        text: root.editing-fg ? ("Frontal " + root.fg-hex) : ("Fondo " + root.bg-hex);
+                        color: root.ui-fg;
+                        font-family: "Segoe UI";
+                        font-size: 10px;
+                        font-weight: 600;
+                    }
+                }
+
+                // Control de Grosor: círculo + Slider continuo 1px - 30px
+                if !root.sidebar-expanded : Rectangle {
+                    height: 30px;
+                    background: th-t.has-hover ? root.accent.with-alpha(0.25) : transparent;
+                    th-t := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.thickness-popover-open = !root.thickness-popover-open;
+                            if (root.color-popover-open) {
+                                root.color-popover-open = false;
+                                root.toggle-color-popover(false);
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        width: clamp(root.stroke-thickness * 0.8px, 4px, 22px);
+                        height: self.width;
+                        border-radius: self.width / 2;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        background: root.fg-color;
+                        border-width: 1px;
+                        border-color: root.ui-border;
+                    }
+                }
+
+                if root.sidebar-expanded : Rectangle {
+                    height: 44px;
+
+                    VerticalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        spacing: 4px;
+
+                        HorizontalLayout {
+                            alignment: space-between;
+                            height: 22px;
+
+                            Text {
+                                text: "Grosor: " + root.stroke-thickness + " px";
+                                color: root.ui-fg;
+                                font-family: "Segoe UI";
+                                font-size: 11px;
+                                vertical-alignment: center;
+                            }
+
+                            Rectangle {
+                                width: clamp(root.stroke-thickness * 0.7px, 4px, 20px);
+                                height: self.width;
+                                border-radius: self.width / 2;
+                                y: (parent.height - self.height) / 2;
+                                background: root.fg-color;
+                                border-width: 1px;
+                                border-color: root.ui-border;
+                            }
+                        }
+
+                        Rectangle {
+                            height: 14px;
+                            Rectangle { y: 5px; width: parent.width; height: 4px; border-radius: 2px; background: #FFFFFF30; }
+                            Rectangle { y: 5px; width: ((root.stroke-thickness - 1) / 29) * parent.width; height: 4px; border-radius: 2px; background: root.accent; }
+                            Rectangle { x: ((root.stroke-thickness - 1) / 29) * (parent.width - 12px); y: 1px; width: 12px; height: 12px; border-radius: 6px; background: #FFFFFF; border-width: 2px; border-color: root.accent; }
+
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                moved => {
+                                    if (self.pressed) {
+                                        root.stroke-thickness = Math.round(clamp(1 + (self.mouse-x / max(parent.width, 1px)) * 29, 1, 30));
+                                        root.edit-thickness-changed(root.stroke-thickness);
+                                    }
+                                }
+                                pointer-event(ev) => {
+                                    if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left) {
+                                        root.stroke-thickness = Math.round(clamp(1 + (self.mouse-x / max(parent.width, 1px)) * 29, 1, 30));
+                                        root.edit-thickness-changed(root.stroke-thickness);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Submenú de Flechas y Líneas
+        if root.editing && root.arrows-menu-open : Rectangle {
+            x: (root.sb-x + root.sb-w + 180px > root.width) ? max(6px, root.sb-x - 174px) : (root.sb-x + root.sb-w + 6px);
+            y: clamp(root.sb-y + 126px, 8px, max(8px, root.height - 120px));
+            width: 168px;
+            height: 112px;
+            background: root.ui-bg;
+            border-width: 1px;
+            border-color: root.accent;
+
+            VerticalLayout {
+                padding: 4px;
+                spacing: 2px;
+                Rectangle { height: 24px; background: root.active-arrow-sub == "arrow-single" ? root.accent : transparent; TouchArea { mouse-cursor: pointer; clicked => { root.active-arrow-sub = "arrow-single"; root.active-tool = "arrow-single"; root.arrows-menu-open = false; root.edit-tool-changed("arrow-single"); } } Text { x: 8px; text: "↗ Flecha simple"; color: root.active-arrow-sub == "arrow-single" ? #FFFFFF : root.ui-fg; font-size: 11px; vertical-alignment: center; } }
+                Rectangle { height: 24px; background: root.active-arrow-sub == "arrow-double" ? root.accent : transparent; TouchArea { mouse-cursor: pointer; clicked => { root.active-arrow-sub = "arrow-double"; root.active-tool = "arrow-double"; root.arrows-menu-open = false; root.edit-tool-changed("arrow-double"); } } Text { x: 8px; text: "↔ Flecha doble"; color: root.active-arrow-sub == "arrow-double" ? #FFFFFF : root.ui-fg; font-size: 11px; vertical-alignment: center; } }
+                Rectangle { height: 24px; background: root.active-arrow-sub == "line" ? root.accent : transparent; TouchArea { mouse-cursor: pointer; clicked => { root.active-arrow-sub = "line"; root.active-tool = "line"; root.arrows-menu-open = false; root.edit-tool-changed("line"); } } Text { x: 8px; text: "╱ Línea recta"; color: root.active-arrow-sub == "line" ? #FFFFFF : root.ui-fg; font-size: 11px; vertical-alignment: center; } }
+                Rectangle { height: 24px; background: root.active-arrow-sub == "arrow-curved" ? root.accent : transparent; TouchArea { mouse-cursor: pointer; clicked => { root.active-arrow-sub = "arrow-curved"; root.active-tool = "arrow-curved"; root.arrows-menu-open = false; root.edit-tool-changed("arrow-curved"); } } Text { x: 8px; text: "↷ Flecha curva"; color: root.active-arrow-sub == "arrow-curved" ? #FFFFFF : root.ui-fg; font-size: 11px; vertical-alignment: center; } }
+            }
+        }
+
+        // Submenú de Formas / Cuadros (+ opción de relleno con color secundario)
+        if root.editing && root.shapes-menu-open : Rectangle {
+            x: (root.sb-x + root.sb-w + 188px > root.width) ? max(6px, root.sb-x - 182px) : (root.sb-x + root.sb-w + 6px);
+            y: clamp(root.sb-y + 158px, 8px, max(8px, root.height - 172px));
+            width: 176px;
+            height: 164px;
+            background: root.ui-bg;
+            border-width: 1px;
+            border-color: root.accent;
+
+            VerticalLayout {
+                padding: 4px;
+                spacing: 2px;
+                Rectangle { height: 24px; background: root.active-shape-sub == "rect" ? root.accent : transparent; TouchArea { mouse-cursor: pointer; clicked => { root.active-shape-sub = "rect"; root.active-tool = "rect"; root.shapes-menu-open = false; root.edit-tool-changed("rect"); } } Text { x: 8px; text: "□ Cuadro sólido"; color: root.active-shape-sub == "rect" ? #FFFFFF : root.ui-fg; font-size: 11px; vertical-alignment: center; } }
+                Rectangle { height: 24px; background: root.active-shape-sub == "rect-dashed" ? root.accent : transparent; TouchArea { mouse-cursor: pointer; clicked => { root.active-shape-sub = "rect-dashed"; root.active-tool = "rect-dashed"; root.shapes-menu-open = false; root.edit-tool-changed("rect-dashed"); } } Text { x: 8px; text: "┆ Cuadro discontinuo"; color: root.active-shape-sub == "rect-dashed" ? #FFFFFF : root.ui-fg; font-size: 11px; vertical-alignment: center; } }
+                Rectangle { height: 24px; background: root.active-shape-sub == "rect-rounded" ? root.accent : transparent; TouchArea { mouse-cursor: pointer; clicked => { root.active-shape-sub = "rect-rounded"; root.active-tool = "rect-rounded"; root.shapes-menu-open = false; root.edit-tool-changed("rect-rounded"); } } Text { x: 8px; text: "▢ Esquinas redondas"; color: root.active-shape-sub == "rect-rounded" ? #FFFFFF : root.ui-fg; font-size: 11px; vertical-alignment: center; } }
+                Rectangle { height: 24px; background: root.active-shape-sub == "ellipse" ? root.accent : transparent; TouchArea { mouse-cursor: pointer; clicked => { root.active-shape-sub = "ellipse"; root.active-tool = "ellipse"; root.shapes-menu-open = false; root.edit-tool-changed("ellipse"); } } Text { x: 8px; text: "○ Círculo / Elipse"; color: root.active-shape-sub == "ellipse" ? #FFFFFF : root.ui-fg; font-size: 11px; vertical-alignment: center; } }
+                Rectangle { height: 24px; background: root.active-shape-sub == "cloud" ? root.accent : transparent; TouchArea { mouse-cursor: pointer; clicked => { root.active-shape-sub = "cloud"; root.active-tool = "cloud"; root.shapes-menu-open = false; root.edit-tool-changed("cloud"); } } Text { x: 8px; text: "☁ Nube de revisión"; color: root.active-shape-sub == "cloud" ? #FFFFFF : root.ui-fg; font-size: 11px; vertical-alignment: center; } }
+                Rectangle { height: 1px; background: root.ui-border; }
+                Rectangle {
+                    height: 24px;
+                    background: root.fill-shapes ? root.accent.with-alpha(0.35) : transparent;
+                    TouchArea { mouse-cursor: pointer; clicked => { root.fill-shapes = !root.fill-shapes; root.edit-fill-changed(root.fill-shapes); } }
+                    Text { x: 8px; text: root.fill-shapes ? "☑ Rellenar con color fondo" : "☐ Sin relleno"; color: root.ui-fg; font-size: 10px; vertical-alignment: center; }
+                }
+            }
+        }
+
+        // Tooltips inteligentes (desactivados cuando la barra está abierta)
+        if root.editing && !root.sidebar-expanded && root.side-tooltip-visible : Rectangle {
+            x: (root.sb-x + root.sb-w + 144px > root.width) ? max(6px, root.sb-x - 138px) : (root.sb-x + root.sb-w + 6px);
+            y: root.sb-y + root.side-tooltip-y + 4px;
+            width: 132px;
+            height: 24px;
+            background: root.ui-bg;
+            border-width: 1px;
+            border-color: root.accent;
+
+            Text {
+                x: 8px;
+                text: root.side-tooltip-text;
+                color: root.ui-fg;
+                font-family: "Segoe UI";
+                font-size: 11px;
+                vertical-alignment: center;
+            }
+        }
+
+        // Popover de Slider de Grosor cuando la barra está colapsada
+        if root.editing && !root.sidebar-expanded && root.thickness-popover-open : Rectangle {
+            x: (root.sb-x + root.sb-w + 176px > root.width) ? max(6px, root.sb-x - 170px) : (root.sb-x + root.sb-w + 6px);
+            y: clamp(root.sb-y + 320px, 8px, max(8px, root.height - 60px));
+            width: 164px;
+            height: 52px;
+            background: root.ui-bg;
+            border-width: 1px;
+            border-color: root.accent;
+
+            VerticalLayout {
+                padding: 8px;
+                spacing: 6px;
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    height: 20px;
+                    Text { text: "Grosor: " + root.stroke-thickness + " px"; color: root.ui-fg; font-family: "Segoe UI"; font-size: 11px; vertical-alignment: center; }
+                    Rectangle { width: clamp(root.stroke-thickness * 0.65px, 4px, 18px); height: self.width; border-radius: self.width / 2; background: root.fg-color; border-width: 1px; border-color: root.ui-border; }
+                }
+
+                Rectangle {
+                    height: 14px;
+                    Rectangle { y: 5px; width: parent.width; height: 4px; border-radius: 2px; background: #FFFFFF30; }
+                    Rectangle { y: 5px; width: ((root.stroke-thickness - 1) / 29) * parent.width; height: 4px; border-radius: 2px; background: root.accent; }
+                    Rectangle { x: ((root.stroke-thickness - 1) / 29) * (parent.width - 12px); y: 1px; width: 12px; height: 12px; border-radius: 6px; background: #FFFFFF; border-width: 2px; border-color: root.accent; }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        moved => { if (self.pressed) { root.stroke-thickness = Math.round(clamp(1 + (self.mouse-x / max(parent.width, 1px)) * 29, 1, 30)); root.edit-thickness-changed(root.stroke-thickness); } }
+                        pointer-event(ev) => { if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left) { root.stroke-thickness = Math.round(clamp(1 + (self.mouse-x / max(parent.width, 1px)) * 29, 1, 30)); root.edit-thickness-changed(root.stroke-thickness); } }
+                    }
+                }
+            }
+        }
+
+        // Paleta de Colores Completa (cuadro 2D Saturación/Brillo + barra Hue + HEX editable)
+        if root.editing && root.color-popover-open : Rectangle {
+            x: (root.sb-x + root.sb-w + 190px > root.width) ? max(6px, root.sb-x - 184px) : (root.sb-x + root.sb-w + 6px);
+            y: clamp(root.sb-y + 180px, 8px, max(8px, root.height - 216px));
+            width: 178px;
+            height: 204px;
+            background: root.ui-bg;
+            border-width: 1px;
+            border-color: root.accent;
+
+            VerticalLayout {
+                padding: 8px;
+                spacing: 6px;
+
+                sv-box := Rectangle {
+                    width: 160px;
+                    height: 130px;
+                    border-width: 1px;
+                    border-color: root.ui-border;
+
+                    Image {
+                        width: 100%;
+                        height: 100%;
+                        source: root.sv-gradient-image;
+                        image-fit: fill;
+                    }
+
+                    Rectangle {
+                        x: root.picker-sat * (parent.width - 10px);
+                        y: (1 - root.picker-val) * (parent.height - 10px);
+                        width: 10px;
+                        height: 10px;
+                        border-radius: 5px;
+                        border-width: 2px;
+                        border-color: #FFFFFF;
+                    }
+
+                    TouchArea {
+                        mouse-cursor: crosshair;
+                        moved => {
+                            if (self.pressed) {
+                                root.spectrum-sv-picked(
+                                    clamp((self.mouse-x / 1px) / 160.0, 0.0, 1.0),
+                                    clamp(1.0 - (self.mouse-y / 1px) / 130.0, 0.0, 1.0)
+                                );
+                            }
+                        }
+                        pointer-event(ev) => {
+                            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left) {
+                                root.spectrum-sv-picked(
+                                    clamp((self.mouse-x / 1px) / 160.0, 0.0, 1.0),
+                                    clamp(1.0 - (self.mouse-y / 1px) / 130.0, 0.0, 1.0)
+                                );
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    width: 160px;
+                    height: 16px;
+                    border-width: 1px;
+                    border-color: root.ui-border;
+
+                    Image {
+                        width: 100%;
+                        height: 100%;
+                        source: root.hue-gradient-image;
+                        image-fit: fill;
+                    }
+
+                    Rectangle {
+                        x: (root.picker-hue / 360.0) * (parent.width - 6px);
+                        y: 0px;
+                        width: 6px;
+                        height: 16px;
+                        border-width: 1px;
+                        border-color: #FFFFFF;
+                    }
+
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        moved => {
+                            if (self.pressed) {
+                                root.spectrum-hue-picked(clamp(((self.mouse-x / 1px) / 160.0) * 360.0, 0.0, 360.0));
+                            }
+                        }
+                        pointer-event(ev) => {
+                            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left) {
+                                root.spectrum-hue-picked(clamp(((self.mouse-x / 1px) / 160.0) * 360.0, 0.0, 360.0));
+                            }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    height: 24px;
+
+                    Rectangle {
+                        width: 24px;
+                        height: 24px;
+                        background: root.active-picker-color;
+                        border-width: 1px;
+                        border-color: root.ui-border;
+                    }
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        height: 24px;
+                        background: root.is-light-theme ? #FFFFFF : #120B18;
+                        border-width: 1px;
+                        border-color: root.accent;
+
+                        TextInput {
+                            x: 6px;
+                            width: parent.width - 12px;
+                            height: parent.height;
+                            text: root.active-picker-hex;
+                            color: root.ui-fg;
+                            font-family: "Segoe UI";
+                            font-size: 11px;
+                            vertical-alignment: center;
+                            edited => {
+                                root.spectrum-hex-edited(self.text);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
