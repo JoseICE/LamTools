@@ -1,5 +1,113 @@
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, OnceLock};
+
+#[cfg(target_os = "windows")]
+pub struct SingleInstanceGuard {
+    mutex: windows_sys::Win32::Foundation::HANDLE,
+    show_event: windows_sys::Win32::Foundation::HANDLE,
+}
+
+#[cfg(target_os = "windows")]
+impl SingleInstanceGuard {
+    pub fn acquire_or_exit() -> Self {
+        use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError};
+        use windows_sys::Win32::System::Threading::{
+            CreateEventW, CreateMutexW, EVENT_MODIFY_STATE, OpenEventW, SetEvent,
+        };
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            ASFW_ANY, AllowSetForegroundWindow, BringWindowToTop, FindWindowW, SW_SHOW,
+            SetForegroundWindow, ShowWindow,
+        };
+
+        let mutex_name: Vec<u16> = "Local\\LamTools_Unique_Instance_Lock_v1\0"
+            .encode_utf16()
+            .collect();
+        let event_name: Vec<u16> = "Local\\LamTools_ShowEvent_JoseIce\0"
+            .encode_utf16()
+            .collect();
+        let msg_name: Vec<u16> = "WM_LAMTOOLS_SHOW\0".encode_utf16().collect();
+        let title_w: Vec<u16> = "LamTools\0".encode_utf16().collect();
+
+        unsafe {
+            let mutex = CreateMutexW(std::ptr::null(), 1, mutex_name.as_ptr());
+            let err = GetLastError();
+
+            if err == ERROR_ALREADY_EXISTS {
+                let wm_show = windows_sys::Win32::UI::WindowsAndMessaging::RegisterWindowMessageW(
+                    msg_name.as_ptr(),
+                );
+                if wm_show != 0 {
+                    let _ = windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW(
+                        windows_sys::Win32::UI::WindowsAndMessaging::HWND_BROADCAST,
+                        wm_show,
+                        0,
+                        0,
+                    );
+                }
+
+                let ev = OpenEventW(EVENT_MODIFY_STATE, 0, event_name.as_ptr());
+                if !ev.is_null() {
+                    let _ = SetEvent(ev);
+                    let _ = CloseHandle(ev);
+                }
+
+                let hwnd = FindWindowW(std::ptr::null(), title_w.as_ptr());
+                if !hwnd.is_null() {
+                    let _ = AllowSetForegroundWindow(ASFW_ANY);
+                    ShowWindow(hwnd, SW_SHOW);
+                    BringWindowToTop(hwnd);
+                    SetForegroundWindow(hwnd);
+                }
+
+                if !mutex.is_null() {
+                    let _ = CloseHandle(mutex);
+                }
+                std::process::exit(0);
+            }
+
+            let show_event = CreateEventW(std::ptr::null(), 0, 0, event_name.as_ptr());
+            Self { mutex, show_event }
+        }
+    }
+
+    pub fn poll_show_requested(&self) -> bool {
+        use windows_sys::Win32::Foundation::WAIT_OBJECT_0;
+        use windows_sys::Win32::System::Threading::WaitForSingleObject;
+
+        if self.show_event.is_null() {
+            return false;
+        }
+        unsafe { WaitForSingleObject(self.show_event, 0) == WAIT_OBJECT_0 }
+    }
+}
+
+#[cfg(target_os = "windows")]
+impl Drop for SingleInstanceGuard {
+    fn drop(&mut self) {
+        use windows_sys::Win32::Foundation::CloseHandle;
+        unsafe {
+            if !self.show_event.is_null() {
+                let _ = CloseHandle(self.show_event);
+            }
+            if !self.mutex.is_null() {
+                let _ = CloseHandle(self.mutex);
+            }
+        }
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+pub struct SingleInstanceGuard;
+
+#[cfg(not(target_os = "windows"))]
+impl SingleInstanceGuard {
+    pub fn acquire_or_exit() -> Self {
+        Self
+    }
+    pub fn poll_show_requested(&self) -> bool {
+        false
+    }
+}
 
 pub struct CapturedMonitor {
     pub left: i32,
@@ -19,9 +127,87 @@ pub struct WindowBounds {
     pub bottom: i32,
 }
 
-static PRINT_SCREEN_CALLBACK: OnceLock<Mutex<Option<Box<dyn Fn() + Send + Sync>>>> =
-    OnceLock::new();
-static ESCAPE_CALLBACK: OnceLock<Mutex<Option<Box<dyn Fn() + Send + Sync>>>> = OnceLock::new();
+static SNAPSHOT_TX: OnceLock<std::sync::mpsc::SyncSender<()>> = OnceLock::new();
+static IS_PRINTSCREEN_DOWN: AtomicBool = AtomicBool::new(false);
+
+/// Desactiva el atajo nativo de Recortes de Windows 11 para Impr Pant
+/// (HKCU\Control Panel\Keyboard\PrintScreenKeyForSnippingEnabled = 0) y notifica al sistema.
+#[cfg(target_os = "windows")]
+pub fn disable_windows_snipping_printscreen() {
+    use windows_sys::Win32::System::Registry::{
+        HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_DWORD, REG_OPTION_NON_VOLATILE,
+        RegCloseKey, RegCreateKeyExW, RegQueryValueExW, RegSetValueExW,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        HWND_BROADCAST, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_SETTINGCHANGE,
+    };
+
+    let subkey: Vec<u16> = "Control Panel\\Keyboard\0".encode_utf16().collect();
+    let value_name: Vec<u16> = "PrintScreenKeyForSnippingEnabled\0".encode_utf16().collect();
+    let area: Vec<u16> = "Control Panel\\Keyboard\0".encode_utf16().collect();
+
+    unsafe {
+        let mut hkey: HKEY = std::ptr::null_mut();
+        if RegCreateKeyExW(
+            HKEY_CURRENT_USER,
+            subkey.as_ptr(),
+            0,
+            std::ptr::null(),
+            REG_OPTION_NON_VOLATILE,
+            KEY_SET_VALUE | KEY_QUERY_VALUE,
+            std::ptr::null(),
+            &mut hkey,
+            std::ptr::null_mut(),
+        ) != 0
+        {
+            return;
+        }
+
+        // Evitar escrituras/broadcast innecesarios si ya está en 0
+        let mut current: u32 = 1;
+        let mut size = std::mem::size_of::<u32>() as u32;
+        let mut kind = 0u32;
+        let read_ok = RegQueryValueExW(
+            hkey,
+            value_name.as_ptr(),
+            std::ptr::null(),
+            &mut kind,
+            &mut current as *mut u32 as *mut u8,
+            &mut size,
+        ) == 0;
+
+        let mut changed = false;
+        if !(read_ok && kind == REG_DWORD && current == 0) {
+            let zero: u32 = 0;
+            changed = RegSetValueExW(
+                hkey,
+                value_name.as_ptr(),
+                0,
+                REG_DWORD,
+                &zero as *const u32 as *const u8,
+                std::mem::size_of::<u32>() as u32,
+            ) == 0;
+        }
+        RegCloseKey(hkey);
+
+        if changed {
+            let mut result: usize = 0;
+            SendMessageTimeoutW(
+                HWND_BROADCAST,
+                WM_SETTINGCHANGE,
+                0,
+                area.as_ptr() as isize,
+                SMTO_ABORTIFHUNG,
+                200,
+                &mut result,
+            );
+        }
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn disable_windows_snipping_printscreen() {}
+static ESCAPE_CALLBACK: OnceLock<Arc<dyn Fn() + Send + Sync>> = OnceLock::new();
 static OVERLAY_ACTIVE: AtomicBool = AtomicBool::new(false);
 
 pub fn set_overlay_active(active: bool) {
@@ -680,28 +866,36 @@ unsafe extern "system" fn low_level_keyboard_proc(
 ) -> windows_sys::Win32::Foundation::LRESULT {
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_ESCAPE, VK_SNAPSHOT};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        CallNextHookEx, KBDLLHOOKSTRUCT, WM_KEYDOWN, WM_SYSKEYDOWN,
+        CallNextHookEx, KBDLLHOOKSTRUCT, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP,
     };
 
-    if n_code >= 0 && (w_param as u32 == WM_KEYDOWN || w_param as u32 == WM_SYSKEYDOWN) {
+    if n_code >= 0 {
+        let msg = w_param as u32;
         let kb = unsafe { &*(l_param as *const KBDLLHOOKSTRUCT) };
+
+        // VK_SNAPSHOT (44): absorción total, nunca se llama a CallNextHookEx
         if kb.vkCode == VK_SNAPSHOT as u32 {
-            if let Some(lock) = PRINT_SCREEN_CALLBACK.get() {
-                if let Ok(guard) = lock.lock() {
-                    if let Some(cb) = guard.as_ref() {
-                        cb();
+            if msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN {
+                if !IS_PRINTSCREEN_DOWN.swap(true, Ordering::SeqCst) {
+                    if let Some(tx) = SNAPSHOT_TX.get() {
+                        let _ = tx.try_send(());
                     }
                 }
+                return 1;
+            }
+            if msg == WM_KEYUP || msg == WM_SYSKEYUP {
+                IS_PRINTSCREEN_DOWN.store(false, Ordering::SeqCst);
+                return 1;
             }
             return 1;
         }
-        if kb.vkCode == VK_ESCAPE as u32 && OVERLAY_ACTIVE.load(Ordering::SeqCst) {
-            if let Some(lock) = ESCAPE_CALLBACK.get() {
-                if let Ok(guard) = lock.lock() {
-                    if let Some(cb) = guard.as_ref() {
-                        cb();
-                    }
-                }
+
+        if (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN)
+            && kb.vkCode == VK_ESCAPE as u32
+            && OVERLAY_ACTIVE.load(Ordering::SeqCst)
+        {
+            if let Some(cb) = ESCAPE_CALLBACK.get() {
+                cb();
             }
             return 1;
         }
@@ -716,6 +910,10 @@ where
     F: Fn() + Send + Sync + 'static,
     E: Fn() + Send + Sync + 'static,
 {
+    use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows_sys::Win32::System::Threading::{
+        GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_HIGHEST,
+    };
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
         MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, RegisterHotKey,
     };
@@ -724,44 +922,62 @@ where
         UnhookWindowsHookEx, WH_KEYBOARD_LL, WM_HOTKEY,
     };
 
+    // Atajo secundario Ctrl+Shift+L (VK_SNAPSHOT ya NO usa RegisterHotKey)
     const HOTKEY_FALLBACK: i32 = 2;
 
-    let cb = std::sync::Arc::new(on_trigger);
-    let cb_hook = std::sync::Arc::clone(&cb);
+    let (tx, rx) = std::sync::mpsc::sync_channel::<()>(16);
+    let _ = SNAPSHOT_TX.set(tx.clone());
+    let _ = ESCAPE_CALLBACK.set(Arc::new(on_escape));
 
-    let _ = PRINT_SCREEN_CALLBACK.set(Mutex::new(Some(Box::new(move || {
-        cb_hook();
-    }))));
-    let _ = ESCAPE_CALLBACK.set(Mutex::new(Some(Box::new(on_escape))));
-
-    std::thread::spawn(move || unsafe {
-        let hook = SetWindowsHookExW(
-            WH_KEYBOARD_LL,
-            Some(low_level_keyboard_proc),
-            std::ptr::null_mut(),
-            0,
-        );
-
-        let _ = RegisterHotKey(
-            std::ptr::null_mut(),
-            HOTKEY_FALLBACK,
-            MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT,
-            b'L' as u32,
-        );
-
-        let mut msg: MSG = std::mem::zeroed();
-        while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
-            if msg.message == WM_HOTKEY {
-                cb();
+    // Hilo receptor ligero con debounce de 150ms
+    let cb: Arc<dyn Fn() + Send + Sync> = Arc::new(on_trigger);
+    let _ = std::thread::Builder::new()
+        .name("lamtools-kb-debounce".to_string())
+        .spawn(move || {
+            let mut last_fire = std::time::Instant::now()
+                .checked_sub(std::time::Duration::from_millis(500))
+                .unwrap_or_else(std::time::Instant::now);
+            while rx.recv().is_ok() {
+                while rx.try_recv().is_ok() {}
+                if last_fire.elapsed() >= std::time::Duration::from_millis(150) {
+                    last_fire = std::time::Instant::now();
+                    cb();
+                }
             }
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
+        });
 
-        if !hook.is_null() {
-            UnhookWindowsHookEx(hook);
-        }
-    });
+    // Hilo nativo permanente: únicamente WH_KEYBOARD_LL + bucle Win32 puro (nunca se reinicia)
+    let _ = std::thread::Builder::new()
+        .name("lamtools-kb-hook".to_string())
+        .spawn(move || unsafe {
+            let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
+            let _ = RegisterHotKey(
+                std::ptr::null_mut(),
+                HOTKEY_FALLBACK,
+                MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT,
+                b'L' as u32,
+            );
+
+            let hook = SetWindowsHookExW(
+                WH_KEYBOARD_LL,
+                Some(low_level_keyboard_proc),
+                GetModuleHandleW(std::ptr::null()),
+                0,
+            );
+
+            let mut msg: MSG = std::mem::zeroed();
+            while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
+                if msg.message == WM_HOTKEY {
+                    let _ = tx.try_send(());
+                }
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+
+            if !hook.is_null() {
+                UnhookWindowsHookEx(hook);
+            }
+        });
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -1141,6 +1357,31 @@ pub fn draw_win32_text(
         DeleteDC(hdc);
     }
 }
+
+#[cfg(target_os = "windows")]
+pub fn force_window_foreground(window_title: &str) {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SetActiveWindow, SetFocus};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        ASFW_ANY, AllowSetForegroundWindow, BringWindowToTop, FindWindowW, SW_SHOW,
+        SetForegroundWindow, ShowWindow,
+    };
+
+    let title_w: Vec<u16> = window_title.encode_utf16().chain(std::iter::once(0)).collect();
+    unsafe {
+        let hwnd = FindWindowW(std::ptr::null(), title_w.as_ptr());
+        if !hwnd.is_null() {
+            let _ = AllowSetForegroundWindow(ASFW_ANY);
+            ShowWindow(hwnd, SW_SHOW);
+            BringWindowToTop(hwnd);
+            SetForegroundWindow(hwnd);
+            SetActiveWindow(hwnd);
+            SetFocus(hwnd);
+        }
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn force_window_foreground(_window_title: &str) {}
 
 #[cfg(target_os = "windows")]
 pub fn apply_window_icon_wm_seticon(window_title: &str, rgba: &[u8], w: u32, h: u32) {

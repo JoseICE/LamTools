@@ -157,35 +157,123 @@ component MetroFolderTile inherits Rectangle {
             clicked => { root.clicked(); }
         }
 
-        // Vista previa en miniatura estilo carpeta Windows 8/10 (5 sub-iconos)
-        Rectangle {
-            x: 0px;
-            y: 8px;
-            width: parent.width;
-            height: parent.height - 36px;
-            background: transparent;
+        // Cuadrícula interna auténtica estilo carpeta Windows 8 / 8.1 (mini-tiles reales con 3px de espacio)
+        VerticalLayout {
+            x: 6px;
+            y: 6px;
+            width: parent.width - 12px;
+            height: 64px;
+            spacing: 3px;
 
+            // Fila 1: Pantalla Completa (ancho) + Ventana + Libre
             HorizontalLayout {
-                x: (parent.width - 144px) / 2;
-                y: (parent.height - 26px) / 2;
-                width: 144px;
-                height: 26px;
-                spacing: 4px;
+                height: 30px;
+                spacing: 3px;
 
-                Rectangle { width: 25px; height: 25px; background: root.is-light ? #1E7145 : #193E2B; border-width: 1px; border-color: #FFFFFF55; Path { x: 5px; y: 5px; width: 15px; height: 15px; viewbox-width: 24; viewbox-height: 24; commands: "M2 4h20v14H2z M8 20h8"; fill: transparent; stroke: #FFFFFF; stroke-width: 2px; } }
-                Rectangle { width: 25px; height: 25px; background: root.is-light ? #2D89EF : #1D436E; border-width: 1px; border-color: #FFFFFF55; Path { x: 5px; y: 5px; width: 15px; height: 15px; viewbox-width: 24; viewbox-height: 24; commands: "M3 4h18v16H3z M3 8h18"; fill: transparent; stroke: #FFFFFF; stroke-width: 2px; } }
-                Rectangle { width: 25px; height: 25px; background: root.is-light ? #00A300 : #174524; border-width: 1px; border-color: #FFFFFF55; Path { x: 5px; y: 5px; width: 15px; height: 15px; viewbox-width: 24; viewbox-height: 24; commands: "M4 17 C6 8, 12 4, 18 9 C21 12, 19 19, 13 19 Z"; fill: transparent; stroke: #FFFFFF; stroke-width: 2px; } }
-                Rectangle { width: 25px; height: 25px; background: root.is-light ? #603CBA : #34235C; border-width: 1px; border-color: #FFFFFF55; Path { x: 5px; y: 5px; width: 15px; height: 15px; viewbox-width: 24; viewbox-height: 24; commands: "M12 4 A8 8 0 1 0 12 20 A8 8 0 1 0 12 4 Z"; fill: transparent; stroke: #FFFFFF; stroke-width: 2px; } }
-                Rectangle { width: 25px; height: 25px; background: root.is-light ? #00ABA9 : #14494A; border-width: 1px; border-color: #FFFFFF55; Path { x: 5px; y: 5px; width: 15px; height: 15px; viewbox-width: 24; viewbox-height: 24; commands: "M5 3h14v18H5z M12 7v10"; fill: transparent; stroke: #FFFFFF; stroke-width: 2px; } }
+                Rectangle {
+                    width: 99px;
+                    background: root.is-light ? #1E7145 : #193E2B;
+                    border-radius: 0px;
+                    Path {
+                        x: (parent.width - 16px) / 2;
+                        y: (parent.height - 16px) / 2;
+                        width: 16px;
+                        height: 16px;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        commands: "M2 4h20v14H2z M8 20h8 M12 18v2";
+                        fill: transparent;
+                        stroke: #FFFFFF;
+                        stroke-width: 2px;
+                    }
+                }
+
+                Rectangle {
+                    width: 48px;
+                    background: root.is-light ? #2D89EF : #1D436E;
+                    border-radius: 0px;
+                    Path {
+                        x: (parent.width - 16px) / 2;
+                        y: (parent.height - 16px) / 2;
+                        width: 16px;
+                        height: 16px;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        commands: "M3 4h18v16H3z M3 8h18 M6 6h1 M9 6h1";
+                        fill: transparent;
+                        stroke: #FFFFFF;
+                        stroke-width: 2px;
+                    }
+                }
+
+                Rectangle {
+                    width: 50px;
+                    background: root.is-light ? #00A300 : #174524;
+                    border-radius: 0px;
+                    Path {
+                        x: (parent.width - 16px) / 2;
+                        y: (parent.height - 16px) / 2;
+                        width: 16px;
+                        height: 16px;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        commands: "M4 17 C6 8, 12 4, 18 9 C21 12, 19 19, 13 19 C8 19, 6 15, 4 17 Z";
+                        fill: transparent;
+                        stroke: #FFFFFF;
+                        stroke-width: 2px;
+                    }
+                }
+            }
+
+            // Fila 2: Circular + Captura XL
+            HorizontalLayout {
+                height: 31px;
+                spacing: 3px;
+
+                Rectangle {
+                    width: 100px;
+                    background: root.is-light ? #603CBA : #34235C;
+                    border-radius: 0px;
+                    Path {
+                        x: (parent.width - 16px) / 2;
+                        y: (parent.height - 16px) / 2;
+                        width: 16px;
+                        height: 16px;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        commands: "M12 4 A8 8 0 1 0 12 20 A8 8 0 1 0 12 4 Z";
+                        fill: transparent;
+                        stroke: #FFFFFF;
+                        stroke-width: 2px;
+                    }
+                }
+
+                Rectangle {
+                    width: 100px;
+                    background: root.is-light ? #00ABA9 : #14494A;
+                    border-radius: 0px;
+                    Path {
+                        x: (parent.width - 16px) / 2;
+                        y: (parent.height - 16px) / 2;
+                        width: 16px;
+                        height: 16px;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        commands: "M5 3h14v18H5z M12 7v10 M9 14l3 3 3-3 M9 10l3-3 3 3";
+                        fill: transparent;
+                        stroke: #FFFFFF;
+                        stroke-width: 2px;
+                    }
+                }
             }
         }
 
         // Título abajo a la izquierda (hasta 2 líneas sin recortes)
         Text {
             x: 8px;
-            y: parent.height - 34px;
+            y: parent.height - 32px;
             width: parent.width - 32px;
-            height: 28px;
+            height: 26px;
             text: root.open ? (root.title + " ▴") : (root.title + " ▾");
             color: #FFFFFF;
             font-family: "Segoe UI";
@@ -257,6 +345,10 @@ export component AppWindow inherits Window {
     callback hide-requested();
     callback quit-requested();
 
+    public function focus-main() {
+        focus-scope.focus();
+    }
+
     property <color> accent: root.is-light-theme ? #9B59B6 : #7D3C98;
     property <color> accent-hover: root.is-light-theme ? #A569BD : #5B2C6F;
     property <color> bar-bg: root.is-light-theme ? #F6EFFAF2 : #1E1326F2;
@@ -269,13 +361,10 @@ export component AppWindow inherits Window {
 
         key-pressed(event) => {
             if (event.text == Key.Escape) {
-                if (root.theme-dropdown-open) {
-                    root.theme-dropdown-open = false;
-                } else if (root.folder-open) {
-                    root.folder-open = false;
-                } else {
-                    root.hide-requested();
-                }
+                root.theme-dropdown-open = false;
+                root.folder-open = false;
+                root.tooltip-visible = false;
+                root.hide-requested();
                 return accept;
             }
             return reject;

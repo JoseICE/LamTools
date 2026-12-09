@@ -17,11 +17,13 @@ use std::time::Duration;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use win32::{
-    CapturedMonitor, ScrollBorderOverlay, WindowBounds, apply_window_icon_wm_seticon,
-    capture_monitor_at_cursor, capture_screen_rect, center_window_on_cursor_monitor,
-    copy_rgba_to_clipboard, copy_text_to_clipboard, enumerate_visible_windows, get_cursor_pos,
-    is_windows_light_theme, open_windows_emoji_panel, pick_save_image_path, run_windows_ocr,
-    set_overlay_active, start_print_screen_listener,
+    CapturedMonitor, ScrollBorderOverlay, SingleInstanceGuard, WindowBounds,
+    apply_window_icon_wm_seticon, capture_monitor_at_cursor, capture_screen_rect,
+    center_window_on_cursor_monitor, copy_rgba_to_clipboard, copy_text_to_clipboard,
+    disable_windows_snipping_printscreen, enumerate_visible_windows, force_window_foreground,
+    get_cursor_pos, is_windows_light_theme,
+    open_windows_emoji_panel, pick_save_image_path, run_windows_ocr, set_overlay_active,
+    start_print_screen_listener,
 };
 
 slint::include_modules!();
@@ -119,6 +121,8 @@ fn show_and_center(ui: &AppWindow, theme: ThemeMode) {
     center_window_on_cursor_monitor(ui.window());
     let (rgba, w, h) = load_embedded_icon_rgba();
     apply_window_icon_wm_seticon("LamTools", &rgba, w, h);
+    force_window_foreground("LamTools");
+    ui.invoke_focus_main();
 }
 
 fn update_overlay_probe(
@@ -1331,6 +1335,9 @@ fn wire_overlay_callbacks(ov: &OverlayWindow, res: &OverlayResources) {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let single_instance = Rc::new(SingleInstanceGuard::acquire_or_exit());
+    disable_windows_snipping_printscreen();
+
     std::panic::set_hook(Box::new(|info| {
         let loc = info
             .location()
@@ -1585,7 +1592,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let theme_val = ThemeMode::from_u8(theme_hotkey.load(Ordering::Relaxed));
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(ui) = ui_handle.upgrade() {
-                    show_and_center(&ui, theme_val);
+                    if ui.window().is_visible() {
+                        ui.set_tooltip_visible(false);
+                        ui.set_theme_dropdown_open(false);
+                        ui.set_folder_open(false);
+                        let _ = ui.hide();
+                    } else {
+                        show_and_center(&ui, theme_val);
+                    }
                 }
             });
         },
@@ -1598,11 +1612,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let theme_tray = Arc::clone(&theme_mode);
     let res_tray = res.clone();
     let esc_flag_tray = Arc::clone(&esc_requested);
+    let inst_tray = Rc::clone(&single_instance);
     let tray_timer = slint::Timer::default();
     tray_timer.start(
         slint::TimerMode::Repeated,
         Duration::from_millis(80),
         move || {
+            if inst_tray.poll_show_requested() {
+                if let Some(ui) = ui_tray.upgrade() {
+                    show_and_center(&ui, ThemeMode::from_u8(theme_tray.load(Ordering::Relaxed)));
+                }
+            }
+
             if esc_flag_tray.swap(false, Ordering::SeqCst) {
                 let fin = res_tray.scroll_finish_fn.borrow_mut().take();
                 if let Some(f) = fin {

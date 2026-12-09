@@ -6,7 +6,7 @@ build = "build.rs"
 description = "LamTools - Herramienta compacta de captura y edición en bandeja del sistema para Windows 11"
 
 [[bin]]
-name = "lamtools"
+name = "LamTools"
 path = "src/main.rs"
 
 [dependencies]
@@ -32,10 +32,13 @@ windows-sys = { version = "0.61.2", features = [
     "Win32_Foundation",
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
+    "Win32_Security",
     "Win32_System_DataExchange",
+    "Win32_System_LibraryLoader",
     "Win32_System_Memory",
     "Win32_System_Registry",
     "Win32_System_SystemInformation",
+    "Win32_System_Threading",
     "Win32_UI_Controls_Dialogs",
     "Win32_UI_WindowsAndMessaging",
     "Win32_UI_Input_KeyboardAndMouse",
